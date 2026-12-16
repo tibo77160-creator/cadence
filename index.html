@@ -1,0 +1,1582 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cadence">
+<meta name="theme-color" content="#eef2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1512" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<title>Cadence</title>
+<style>
+/* Mise en page : téléphone = une colonne, onglets en bas ; ordinateur = menu à gauche, deux colonnes.
+   Couleurs : une teinte par case de la matrice (q1 brique, q2 pétrole, q3 ambre, q4 gris), vert sapin pour les actions. */
+:root {
+  --bg: #eef2ee; --surface: #ffffff; --surface-2: #f5f8f5; --fg: #17221d; --muted: #5a6861; --line: #d7dfd9;
+  --accent: #1a7a5a; --accent-fg: #ffffff; --accent-soft: #d6f0e5; --sun: #e9ad14;
+  --q1: #b4371c; --q1-soft: #fbe6e0; --q2: #1c5c88; --q2-soft: #dfecf6; --q3: #8f6200; --q3-soft: #f8edd2; --q4: #5f6c65; --q4-soft: #e7ece8;
+  --warn: #b4371c; --scrim: rgba(18, 28, 23, .45);
+  --display: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --r: 18px; --tabs-h: 62px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1512; --surface: #18201c; --surface-2: #1f2924; --fg: #e8eeea; --muted: #9aa9a1; --line: #2c3832;
+    --accent: #58c39e; --accent-fg: #06241a; --accent-soft: #173529; --sun: #f0c04a;
+    --q1: #ff8a6b; --q1-soft: #3a1c15; --q2: #7db9e8; --q2-soft: #15293a; --q3: #e3b54a; --q3-soft: #33290f; --q4: #a3b0a9; --q4-soft: #252e2a;
+    --warn: #ff8a6b; --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body, button, a, label, input, textarea, select, summary { touch-action: manipulation; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.4; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Structure ---------- */
+#app { min-height: 100dvh; padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px); }
+.top { position: sticky; top: 0; z-index: 20; background: var(--bg); padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; border-bottom: 1px solid var(--line); }
+.top-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.top h1 { font-family: var(--display); font-size: 1.4rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.top .date { color: var(--muted); font-size: .9rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .date .long { display: none; }
+.sync { font-size: .78rem; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+.sync.bad { color: var(--warn); border-color: var(--warn); }
+main { padding: 14px 16px 24px; max-width: 1180px; }
+
+/* ---------- Saisie rapide ---------- */
+.composer { display: flex; gap: 8px; align-items: stretch; }
+.composer input { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); padding: 0 14px; }
+.composer input:focus { border-color: var(--accent); outline: none; }
+.icon-btn { width: 46px; height: 46px; flex: none; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); display: grid; place-items: center; }
+.icon-btn svg { width: 22px; height: 22px; }
+.icon-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.icon-btn.listening { background: var(--q1); border-color: var(--q1); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--q1) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .icon-btn.listening { animation: none; } }
+.parsed { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 0; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; padding: 3px 9px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.chip b { color: var(--fg); font-weight: 600; }
+
+/* ---------- Onglets ---------- */
+.tabs { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { flex: 1; height: var(--tabs-h); border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: .72rem; color: var(--muted); position: relative; }
+.tabs button svg { width: 23px; height: 23px; }
+.tabs button[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.tabs .badge { position: absolute; top: 8px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--q1); color: #fff; font-size: .7rem; font-weight: 700; display: grid; place-items: center; }
+.brand { display: none; }
+
+/* ---------- Cartes et listes ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+.card + .card { margin-top: 12px; }
+h2 { font-family: var(--display); font-size: 1.2rem; font-weight: 700; margin-bottom: 10px; }
+h3 { font-size: .95rem; font-weight: 600; }
+.hint { color: var(--muted); font-size: .88rem; }
+.empty { text-align: center; color: var(--muted); padding: 28px 12px; }
+.empty .btn { margin-top: 12px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--accent-fg); font-weight: 600; text-decoration: none; }
+.btn.secondary { background: transparent; color: var(--accent); }
+.btn.quiet { background: transparent; border-color: var(--line); color: var(--fg); font-weight: 500; }
+.btn.danger { background: transparent; border-color: var(--warn); color: var(--warn); }
+.btn.small { height: 36px; padding: 0 12px; font-size: .9rem; border-radius: 10px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Maintenant ---------- */
+.now { border-left: 6px solid var(--accent); }
+.now[data-q="q1"] { border-left-color: var(--q1); } .now[data-q="q2"] { border-left-color: var(--q2); } .now[data-q="q3"] { border-left-color: var(--q3); } .now[data-q="q4"] { border-left-color: var(--q4); }
+.now .when { color: var(--muted); font-size: .9rem; margin-bottom: 4px; }
+.now .what { display: block; width: 100%; background: none; border: 0; padding: 0; text-align: left; font-family: var(--display); font-size: clamp(1.5rem, 4.8vw, 2rem); line-height: 1.18; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.btn.big { height: 52px; padding: 0 22px; font-size: 1.05rem; border-radius: 16px; }
+.btn:active, .icon-btn:active, .check:active { transform: scale(.96); }
+.steps { margin: 12px 0 4px; padding-left: 1.3em; color: var(--muted); display: grid; gap: 8px; }
+.steps b { color: var(--fg); }
+/* Chrono */
+.now.focus { background: linear-gradient(180deg, var(--accent-soft), var(--surface) 70%); }
+.timer { margin-top: 12px; }
+.timer .num { font-family: var(--display); font-size: clamp(2.6rem, 11vw, 3.6rem); font-weight: 700; line-height: 1; }
+.timer .num.over { color: var(--q1); }
+.timer .bar { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 10px; }
+.timer .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width 1s linear; }
+/* Progression de la journée */
+.jhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.jhead h2 { margin-bottom: 2px; }
+.ring { position: relative; width: 58px; height: 58px; flex: none; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; }
+.ring circle { fill: none; stroke-width: 5; }
+.ring .bg { stroke: var(--line); } .ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+.ring span { font-family: var(--display); font-weight: 700; font-size: .92rem; }
+/* Mon élan */
+.elan { margin-bottom: 12px; }
+.elan-row { display: flex; align-items: flex-end; gap: 18px; margin-bottom: 8px; }
+.streak b { display: block; font-family: var(--display); font-size: 2.6rem; line-height: 1; font-weight: 700; color: var(--accent); }
+.streak span { color: var(--muted); font-size: .88rem; white-space: nowrap; }
+.bars { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 74px; }
+.bars div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.bars i { display: block; width: 100%; max-width: 26px; min-height: 4px; border-radius: 6px 6px 3px 3px; background: var(--accent-soft); }
+.bars .today i { background: var(--accent); }
+.bars span { font-size: .72rem; color: var(--muted); } .bars .today span { color: var(--fg); font-weight: 700; }
+.confetti { position: fixed; z-index: 70; width: 9px; height: 13px; border-radius: 2px; pointer-events: none; margin: -6px 0 0 -4px; }
+/* Raccourcis de la fiche */
+.picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.picks button { height: 40px; padding: 0 13px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--surface); }
+.picks button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+.field .picks input[type="date"] { width: auto; flex: 1; min-width: 150px; min-height: 40px; border-radius: 99px; padding: 4px 12px; }
+details.plus { margin-bottom: 12px; }
+details.plus summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 8px 0; }
+details.plus[open] summary { margin-bottom: 8px; }
+.now .why { color: var(--muted); margin-top: 8px; font-size: .92rem; }
+.now .row-btns { margin-top: 14px; }
+.alert { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--q1-soft); color: var(--q1); font-size: .92rem; border: 0; width: 100%; text-align: left; }
+
+/* ---------- Ruban de la journée ---------- */
+.today { display: grid; gap: 12px; grid-template-areas: "now" "ruban" "next"; }
+.today > .card { margin-top: 0; }
+.today > .a-now { grid-area: now; } .today > .a-ruban { grid-area: ruban; } .today > .a-next { grid-area: next; }
+.ruban { position: relative; margin: 6px 0 4px 46px; border-left: 1px solid var(--line); }
+.ruban .h { position: absolute; left: -46px; width: 40px; text-align: right; font-size: .75rem; color: var(--muted); transform: translateY(-50%); font-variant-numeric: tabular-nums; }
+.ruban .hl { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
+.ruban .pause { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface-2) 6px 12px); color: var(--muted); font-size: .75rem; padding: 2px 10px; }
+.ruban .it { position: absolute; left: 8px; right: 0; border-radius: 9px; padding: 3px 10px; overflow: hidden; font-size: .88rem; line-height: 1.25; text-align: left; border: 0; display: block; }
+.ruban .ev { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--line) 55%, transparent) 7px 8px); }
+.ruban .ev b { color: var(--fg); font-weight: 600; }
+.ruban .bl { color: var(--fg); border-left: 4px solid; }
+.ruban .bl small, .ruban .ev small { display: block; color: var(--muted); font-size: .76rem; }
+/* Créneau court : une seule ligne */
+.ruban .it.mini { padding: 0 10px; font-size: .8rem; white-space: nowrap; text-overflow: ellipsis; border-radius: 6px; display: flex; align-items: center; gap: 8px; }
+.ruban .it.mini small { display: inline; flex: none; }
+.ruban .it.mini span { overflow: hidden; text-overflow: ellipsis; }
+.bl[data-q="q1"], .dot[data-q="q1"], .cell[data-q="q1"] { --c: var(--q1); --cs: var(--q1-soft); }
+.bl[data-q="q2"], .dot[data-q="q2"], .cell[data-q="q2"] { --c: var(--q2); --cs: var(--q2-soft); }
+.bl[data-q="q3"], .dot[data-q="q3"], .cell[data-q="q3"] { --c: var(--q3); --cs: var(--q3-soft); }
+.bl[data-q="q4"], .dot[data-q="q4"], .cell[data-q="q4"] { --c: var(--q4); --cs: var(--q4-soft); }
+.ruban .bl { background: var(--cs); border-left-color: var(--c); }
+.ruban .nowline { position: absolute; left: -5px; right: 0; border-top: 2px solid var(--q1); z-index: 3; pointer-events: none; }
+.ruban .nowline::before { content: ""; position: absolute; left: -1px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--q1); }
+.allday { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dayhead { display: flex; align-items: baseline; gap: 8px; margin: 14px 0 6px; }
+.dayhead:first-child { margin-top: 0; }
+.dayhead h3::first-letter { text-transform: uppercase; }
+.dayhead span { color: var(--muted); font-size: .85rem; }
+.slot { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; text-align: left; }
+.slot .t { width: 92px; flex: none; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.slot .n { flex: 1; min-width: 0; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; align-self: center; }
+
+/* ---------- Liste des tâches ---------- */
+.filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 4px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.filters button { flex: none; height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: .88rem; color: var(--muted); }
+.filters button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.search { width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); padding: 0 12px; margin-bottom: 10px; }
+.task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+.task:first-child { border-top: 0; }
+.check { width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid var(--c, var(--muted)); background: none; display: grid; place-items: center; margin-top: 1px; padding: 0; color: transparent; }
+.check svg { width: 15px; height: 15px; }
+.task.done .check { background: var(--muted); border-color: var(--muted); color: var(--surface); }
+.task.done .title { text-decoration: line-through; color: var(--muted); }
+.task .body { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; }
+.task .title { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.task .meta { display: block; color: var(--muted); font-size: .84rem; margin-top: 2px; }
+.task .meta .late { color: var(--warn); font-weight: 600; }
+.task[data-q="q1"] { --c: var(--q1); } .task[data-q="q2"] { --c: var(--q2); } .task[data-q="q3"] { --c: var(--q3); } .task[data-q="q4"] { --c: var(--q4); }
+.qtag { font-size: .74rem; font-weight: 600; color: var(--c); border: 1px solid var(--c); border-radius: 6px; padding: 0 6px; margin-right: 4px; white-space: nowrap; }
+details.done-list summary { cursor: pointer; color: var(--muted); padding: 10px 0; }
+
+/* ---------- Matrice ---------- */
+.matrix-wrap { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: auto 1fr; gap: 6px; }
+.axis-x { grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: center; color: var(--muted); font-size: .8rem; }
+.axis-y { grid-row: 2; display: grid; grid-template-rows: 1fr 1fr; gap: 10px; color: var(--muted); font-size: .8rem; }
+.axis-y span { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
+.matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cell { background: var(--cs); border-radius: var(--r); padding: 12px; min-height: 150px; border: 2px solid transparent; }
+.cell.over { border-color: var(--c); }
+.cell h3 { color: var(--c); font-family: var(--display); font-size: 1.05rem; font-weight: 700; }
+.cell .aide { color: var(--muted); font-size: .78rem; margin-bottom: 8px; }
+.mchip { display: block; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 9px; padding: 7px 9px; margin-top: 6px; font-size: .88rem; cursor: grab; }
+.mchip small { display: block; color: var(--muted); font-size: .76rem; }
+.mchip .pin { color: var(--c); font-weight: 600; }
+
+/* ---------- Brief ---------- */
+.prop { padding: 14px 0; border-top: 1px solid var(--line); }
+.prop:first-of-type { border-top: 0; }
+.prop .ptitle { font-weight: 600; background: none; border: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
+.prop .meta { color: var(--muted); font-size: .84rem; margin: 3px 0 10px; }
+.prop a { color: var(--accent); }
+
+/* ---------- Formulaires et feuille ---------- */
+.field { display: block; margin-bottom: 12px; }
+.field > span { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+.field input, .field select, .field textarea { width: 100%; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); padding: 8px 12px; }
+.field textarea { min-height: 74px; resize: vertical; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; height: 42px; border: 0; background: var(--surface); border-left: 1px solid var(--line); }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); font-weight: 600; }
+.days { display: flex; gap: 6px; }
+.days button { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; }
+.days button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+.sheet-head { display: flex; align-items: center; margin-bottom: 14px; }
+.sheet-head h2 { flex: 1; margin: 0; }
+.x { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--surface-2); font-size: 1.2rem; line-height: 1; }
+.acct { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.acct .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.acct .who small { display: block; color: var(--muted); }
+.toast { position: fixed; z-index: 60; left: 16px; right: 16px; width: fit-content; margin: 0 auto; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 14px); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: .92rem; max-width: 520px; display: flex; gap: 12px; align-items: center; }
+.toast button { background: none; border: 0; color: inherit; font-weight: 700; text-decoration: underline; padding: 0; white-space: nowrap; }
+.login { max-width: 380px; margin: 0 auto; padding: 18vh 20px 0; }
+.login h1 { font-family: var(--display); font-size: 2rem; font-weight: 700; margin-bottom: 6px; }
+.login .hint { margin-bottom: 18px; }
+.err { color: var(--warn); font-size: .9rem; min-height: 1.3em; }
+#boot { padding: 30vh 20px; text-align: center; color: var(--muted); }
+
+/* ---------- Ordinateur ---------- */
+@media (min-width: 960px) {
+  #app { padding: 0 0 0 216px; }
+  .tabs { top: 0; bottom: 0; right: auto; width: 216px; flex-direction: column; justify-content: flex-start; border-top: 0; border-right: 1px solid var(--line); padding: 22px 12px; gap: 2px; }
+  .brand { display: block; font-family: var(--display); font-size: 1.5rem; font-weight: 700; padding: 0 10px 18px; }
+  .tabs button { flex: none; height: 44px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 10px; border-radius: 10px; font-size: .95rem; }
+  .tabs button[aria-current="page"] { background: var(--accent-soft); }
+  .tabs .badge { position: static; margin-left: auto; }
+  .top { padding: 18px 28px 14px; }
+  .top h1 { font-size: 1.6rem; }
+  .top .date .long { display: inline; } .top .date .short { display: none; }
+  .composer { max-width: 760px; }
+  main { padding: 20px 28px 40px; }
+  .today { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: "ruban now" "ruban next"; grid-template-rows: auto 1fr; align-items: start; gap: 16px; }
+  .scrim { align-items: center; }
+  .sheet { border-radius: 20px; }
+  .toast { bottom: 24px; }
+  .cell { min-height: 220px; }
+  .narrow { max-width: 760px; }
+}
+</style>
+</head>
+<body>
+<div id="boot">Ouverture…</div>
+
+<form id="login" class="login" hidden>
+  <h1>Cadence</h1>
+  <p class="hint">Connecte-toi pour retrouver tes tâches sur tous tes appareils.</p>
+  <label class="field"><span>E-mail</span><input id="l-email" type="email" autocomplete="username" inputmode="email"></label>
+  <label class="field"><span>Mot de passe</span><input id="l-pass" type="password" autocomplete="current-password"></label>
+  <p class="err" id="l-err" role="alert"></p>
+  <p class="hint" id="l-info"></p>
+  <div class="row-btns"><button class="btn" id="l-go">Se connecter</button><button class="btn quiet" id="l-reset" type="button">Mot de passe oublié</button></div>
+</form>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-row"><h1 id="view-title">Aujourd'hui</h1><span class="date" id="top-date"></span><span class="sync" id="sync"></span></div>
+    <form class="composer" id="composer" autocomplete="off">
+      <input id="c-text" type="text" enterkeyhint="done" aria-label="Nouvelle tâche" placeholder="Qu'as-tu à faire ? Écris ou dicte…">
+      <button class="icon-btn" id="c-mic" type="button" aria-label="Dicter une tâche" title="Dicter une tâche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+      <button class="icon-btn primary" id="c-add" aria-label="Ajouter la tâche" title="Ajouter la tâche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </form>
+    <div class="parsed" id="c-parsed" aria-live="polite"></div>
+  </header>
+  <main id="view"></main>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <div class="brand">Cadence</div>
+    <button data-view="jour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Aujourd'hui</span></button>
+    <button data-view="taches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.5h11M9 12h11M9 17.5h11M3.8 6.5l1 1 1.8-2M3.8 12l1 1 1.8-2M3.8 17.5l1 1 1.8-2"/></svg><span>Tâches</span></button>
+    <button data-view="matrice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/></svg><span>Matrice</span></button>
+    <button data-view="brief"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg><span>Brief</span><i class="badge" id="brief-badge" hidden></i></button>
+    <button data-view="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></button>
+  </nav>
+</div>
+<div id="sheet-root"></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+/* ============================================================
+   ⬇️  CONFIGURATION FIREBASE
+   Colle ci-dessous le bloc « firebaseConfig » affiché par Firebase
+   (Paramètres du projet > Vos applications > Configuration).
+   Tant qu'il est vide, l'app fonctionne en MODE LOCAL :
+   les tâches restent sur l'appareil, sans synchronisation.
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+const APP_VERSION = '1.1.0';
+const FB_VER = '10.12.2';
+
+/* ============================================================
+   LOGIQUE (sans écran) : dates, score importance/urgence,
+   planification dans les créneaux libres, phrases dictées,
+   règles de tri des mails. Testable seule.
+   ============================================================ */
+const L = (() => {
+  'use strict';
+  const pad = (n) => String(n).padStart(2, '0');
+  const dkey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; };
+  const daysBetween = (a, b) => Math.round((fromKey(dkey(b)) - fromKey(dkey(a))) / 864e5);
+  const hm = (s) => { const [h, m] = String(s).split(':').map(Number); return h * 60 + (m || 0); };
+  const atMin = (day, min) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, min);
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'");
+
+  const CATS = [
+    { id: 'conformite', nom: 'Conformité', enjeu: 3, emoji: '🛡️' },
+    { id: 'preparation', nom: 'Préparation de rendez-vous', enjeu: 3, emoji: '📋' },
+    { id: 'suivi', nom: 'Suivi client', enjeu: 2, emoji: '📞' },
+    { id: 'commercial', nom: 'Commercial et réseau', enjeu: 2, emoji: '🤝' },
+    { id: 'formation', nom: 'Formation et veille', enjeu: 1, emoji: '🎓' },
+    { id: 'admin', nom: 'Administratif', enjeu: 1, emoji: '🗂️' },
+    { id: 'autre', nom: 'Autre', enjeu: 2, emoji: '📌' }
+  ];
+  const CONFIG = {
+    heures: { debut: '09:00', fin: '18:30', pauseDebut: '12:30', pauseFin: '13:30', jours: [1, 2, 3, 4, 5], charge: 80, tampon: 5 },
+    cats: CATS,
+    regles: {
+      vip: [],
+      ignorer: [],
+      mots: ['urgent', 'relance', 'rappel', 'signature', 'à signer', 'merci de', 'pouvez-vous', 'pourriez-vous', 'avant le', 'échéance', 'date limite', 'pièce', 'justificatif', 'rendez-vous', 'rdv', 'confirmer', 'valider', 'en attente']
+    },
+    comptes: { msClientId: '', googleClientId: '' },
+    calMasques: []
+  };
+  const Q = {
+    q1: { nom: 'À faire maintenant', aide: 'Important et urgent', emoji: '🔥' },
+    q2: { nom: 'À planifier', aide: 'Important, pas urgent', emoji: '🗓️' },
+    q3: { nom: 'À expédier', aide: 'Urgent, peu important', emoji: '⚡' },
+    q4: { nom: 'Plus tard', aide: 'Ni urgent ni important', emoji: '🌱' }
+  };
+
+  /* ---------- Score ---------- */
+  function urgence(t, today) {
+    if (!t.echeance) return 15;
+    const d = daysBetween(today, fromKey(t.echeance));
+    let u = d < 0 ? 100 : d === 0 ? 95 : d === 1 ? 85 : d === 2 ? 72 : d <= 4 ? 60 : d <= 7 ? 45 : d <= 14 ? 28 : 12;
+    if ((t.duree || 0) >= 120 && d > 1) u += 8; // une tâche longue doit démarrer plus tôt
+    return Math.min(100, u);
+  }
+  const importance = (t) => ({ 3: 85, 2: 55, 1: 25 })[t.enjeu || 2];
+  /* Score d'une tâche : importance, urgence, case de la matrice, rang.
+     Une case choisie à la main (forceQ) est respectée, sauf si l'échéance
+     tombe demain ou avant : l'urgence réelle reprend alors la main. */
+  function evaluer(t, today) {
+    let imp = importance(t), urg = urgence(t, today), force = false, rattrape = false;
+    if (t.forceQ && Q[t.forceQ]) {
+      force = true;
+      const wantImp = t.forceQ === 'q1' || t.forceQ === 'q2', wantUrg = t.forceQ === 'q1' || t.forceQ === 'q3';
+      imp = wantImp ? Math.max(imp, 60) : Math.min(imp, 40);
+      if (!wantUrg && urg >= 85) rattrape = true;
+      else urg = wantUrg ? Math.max(urg, 60) : Math.min(urg, 40);
+    }
+    const q = imp >= 50 ? (urg >= 50 ? 'q1' : 'q2') : (urg >= 50 ? 'q3' : 'q4');
+    return { imp, urg, q, force, rattrape, score: Math.round(0.6 * urg + 0.4 * imp) };
+  }
+  function trier(tasks, today) {
+    return tasks.map((t) => ({ t, e: evaluer(t, today) }))
+      .sort((a, b) => b.e.score - a.e.score || (a.t.echeance || '9999').localeCompare(b.t.echeance || '9999') || (a.t.creeLe || 0) - (b.t.creeLe || 0));
+  }
+
+  /* ---------- Élan : série de jours et semaine ----------
+     Série = jours travaillés d'affilée avec au moins une tâche terminée.
+     Un jour non travaillé ne casse pas la série ; aujourd'hui non plus tant qu'il n'est pas fini. */
+  const joursFaits = (tasks) => { const m = new Map(); tasks.forEach((t) => { if (t.fait && t.faitLe) { const k = dkey(new Date(t.faitLe)); m.set(k, (m.get(k) || 0) + 1); } }); return m; };
+  function serie(tasks, jours, today) {
+    const done = joursFaits(tasks); let n = 0, d = today;
+    if (!done.has(dkey(d))) d = addDays(d, -1);
+    for (let i = 0; i < 400; i++) {
+      if (done.has(dkey(d))) n++;
+      else if (jours.includes(d.getDay())) break;
+      d = addDays(d, -1);
+    }
+    return n;
+  }
+  function semaine(tasks, today) {
+    const done = joursFaits(tasks);
+    return Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6); return { jour: d, key: dkey(d), n: done.get(dkey(d)) || 0 }; });
+  }
+
+  /* ---------- Créneaux libres ---------- */
+  // events : [{debut: Date, fin: Date, titre, journee?: bool, libre?: bool}]
+  function creneauxLibres(day, events, cfg, now) {
+    const h = cfg.heures;
+    if (!h.jours.includes(day.getDay())) return [];
+    let free = [[hm(h.debut), hm(h.fin)]];
+    const busy = [];
+    if (h.pauseDebut && h.pauseFin && hm(h.pauseFin) > hm(h.pauseDebut)) busy.push([hm(h.pauseDebut), hm(h.pauseFin)]);
+    const d0 = atMin(day, 0), d1 = atMin(day, 1440), tampon = h.tampon || 0;
+    for (const ev of events) {
+      if (ev.journee || ev.libre) continue;
+      if (ev.fin <= d0 || ev.debut >= d1) continue;
+      const a = Math.max(0, Math.round((ev.debut - d0) / 6e4)) - tampon, b = Math.min(1440, Math.round((ev.fin - d0) / 6e4)) + tampon;
+      busy.push([a, b]);
+    }
+    if (now && dkey(now) === dkey(day)) {
+      const m = now.getHours() * 60 + now.getMinutes();
+      busy.push([0, Math.ceil(m / 5) * 5]);
+    }
+    for (const [a, b] of busy) {
+      free = free.flatMap(([s, e]) => (b <= s || a >= e) ? [[s, e]] : [[s, Math.min(e, a)], [Math.max(s, b), e]].filter(([x, y]) => y - x > 0));
+    }
+    return free.filter(([s, e]) => e - s >= 10);
+  }
+
+  /* ---------- Planification ----------
+     Les tâches sont posées par score décroissant dans les premiers créneaux
+     libres. Une tâche de plus de 45 min peut être coupée en morceaux d'au
+     moins 30 min. On ne remplit qu'une part du temps libre (cfg.heures.charge). */
+  function planifier(tasks, events, cfg, now, horizon = 10) {
+    const today = fromKey(dkey(now));
+    const ordre = trier(tasks.filter((t) => !t.fait), today);
+    const jours = [];
+    for (let i = 0; i < horizon; i++) {
+      const day = addDays(today, i);
+      const libres = creneauxLibres(day, events, cfg, i === 0 ? now : null);
+      const total = libres.reduce((s, [a, b]) => s + (b - a), 0);
+      jours.push({ day, key: dkey(day), libres: libres.map((x) => x.slice()), budget: Math.floor(total * (cfg.heures.charge || 100) / 100), pris: 0 });
+    }
+    const blocs = [], horsDelai = [], nonPlaces = [], tampon = cfg.heures.tampon || 0;
+    for (const { t, e } of ordre) {
+      let reste = Math.max(5, t.duree || 30), partie = 0;
+      const coupable = reste > 45;
+      const mine = [];
+      for (const j of jours) {
+        if (reste <= 0) break;
+        if (t.pasAvant && j.key < t.pasAvant) continue;
+        for (let k = 0; k < j.libres.length && reste > 0; k++) {
+          const [s, f] = j.libres[k];
+          const dispo = Math.min(f - s, j.budget - j.pris);
+          if (dispo <= 0) break;
+          let prend = 0;
+          if (dispo >= reste) prend = reste;
+          else if (coupable && dispo >= 30) prend = dispo;
+          if (!prend) continue;
+          partie++;
+          mine.push({ id: t.id, debut: atMin(j.day, s), fin: atMin(j.day, s + prend), jour: j.key, partie, q: e.q });
+          j.libres[k] = [s + prend + tampon, f];
+          if (j.libres[k][1] - j.libres[k][0] < 10) { j.libres.splice(k, 1); k--; }
+          j.pris += prend; reste -= prend;
+          if (reste > 0 && reste < 10) reste = 0; // un reliquat de quelques minutes ne vaut pas un créneau
+        }
+      }
+      if (reste > 0) { nonPlaces.push(t.id); }
+      mine.forEach((b) => { b.parties = partie; blocs.push(b); });
+      const fin = mine.length ? mine[mine.length - 1].jour : null;
+      if (t.echeance && (reste > 0 || (fin && fin > t.echeance))) horsDelai.push(t.id);
+    }
+    blocs.sort((a, b) => a.debut - b.debut);
+    return { blocs, horsDelai, nonPlaces };
+  }
+
+  /* ---------- Dates en français ---------- */
+  const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+  const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const NB = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, quinze: 15 };
+  const num = (x) => NB[x] != null ? NB[x] : parseInt(x, 10);
+  const PRE = "(?:(?:avant|pour|d'ici|jusqu'a|au plus tard|a faire|a rendre)\\s+)?(?:(?:le|ce|au)\\s+)?";
+  // Chaque motif : [regex sur texte normalisé, fonction(match, today) -> Date]
+  const DATE_PATTERNS = [
+    [new RegExp(PRE + "apres[- ]demain\\b"), (m, t) => addDays(t, 2)],
+    [new RegExp(PRE + "demain(?:\\s+(?:matin|apres-midi|soir))?\\b"), (m, t) => addDays(t, 1)],
+    [new RegExp(PRE + "(?:aujourd'hui|ce jour|ce matin|cet apres-midi|ce soir|dans la journee)(?![a-z])"), (m, t) => t],
+    [new RegExp(PRE + "dans\\s+(\\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|dix|quinze)\\s+(jours?|semaines?|mois)\\b"), (m, t) => {
+      const n = num(m[1]);
+      if (m[2].startsWith('jour')) return addDays(t, n);
+      if (m[2].startsWith('semaine')) return addDays(t, 7 * n);
+      return new Date(t.getFullYear(), t.getMonth() + n, t.getDate());
+    }],
+    [new RegExp(PRE + "(?:la\\s+)?semaine prochaine\\b"), (m, t) => addDays(t, ((8 - t.getDay()) % 7) || 7)],
+    [new RegExp(PRE + "(?:la\\s+)?fin de (?:la\\s+)?semaine\\b"), (m, t) => addDays(t, (5 - t.getDay() + 7) % 7)],
+    [new RegExp(PRE + "(?:la\\s+)?fin (?:du|de) mois\\b"), (m, t) => new Date(t.getFullYear(), t.getMonth() + 1, 0)],
+    [new RegExp(PRE + "(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(\\s+prochain)?\\b"), (m, t) => addDays(t, ((JOURS.indexOf(m[1]) - t.getDay() + 7) % 7) || 7)],
+    [new RegExp(PRE + "(\\d{1,2})(?:er)?\\s+(" + MOIS.join('|') + ")(?:\\s+(\\d{4}))?\\b"), (m, t) => {
+      const mo = MOIS.indexOf(m[2]); let y = m[3] ? +m[3] : t.getFullYear();
+      let d = new Date(y, mo, +m[1]);
+      if (!m[3] && d < t) d = new Date(y + 1, mo, +m[1]);
+      return d;
+    }],
+    [new RegExp(PRE + "(\\d{1,2})[\\/.](\\d{1,2})(?:[\\/.](\\d{2,4}))?(?![\\d\\/.])"), (m, t) => {
+      const day = +m[1], mo = +m[2] - 1; if (mo < 0 || mo > 11 || day < 1 || day > 31) return null;
+      let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : t.getFullYear();
+      let d = new Date(y, mo, day);
+      if (!m[3] && d < t) d = new Date(y + 1, mo, day);
+      return d;
+    }],
+    [/(?:(?:avant|pour|d'ici|jusqu'a|au plus tard)\s+)?(?:le|au)\s+(\d{1,2})(?:er)?(?!\s*(?:h|:|min|mn|heure|%|€|euros?|k€|\d))\b/, (m, t) => {
+      const day = +m[1]; if (day < 1 || day > 31) return null;
+      let d = new Date(t.getFullYear(), t.getMonth(), day);
+      if (d < t) d = new Date(t.getFullYear(), t.getMonth() + 1, day);
+      return d;
+    }]
+  ];
+  // Cherche la première date dans un texte normalisé. Retour {date, index, length} ou null.
+  function trouverDate(n, today) {
+    let best = null;
+    for (const [re, fn] of DATE_PATTERNS) {
+      const m = re.exec(n);
+      if (!m) continue;
+      const d = fn(m, today);
+      if (!d || isNaN(d)) continue;
+      if (!best || m.index < best.index) best = { date: d, index: m.index, length: m[0].length };
+    }
+    return best;
+  }
+
+  /* ---------- Durées ---------- */
+  const DUR_PRE = "(?:(?:pendant|duree(?: de)?|prevoir|compter|environ|pour une duree de)\\s+)?";
+  const DUR_PATTERNS = [
+    [new RegExp(DUR_PRE + "trois quarts d'heure"), () => 45],
+    [new RegExp(DUR_PRE + "(?:une?\\s+)?demi[- ]heure"), () => 30],
+    [new RegExp(DUR_PRE + "(?:un\\s+)?quart d'heure"), () => 15],
+    [new RegExp(DUR_PRE + "(\\d+)\\s*h(?:eures?)?\\s*(\\d{1,2})(?![\\d/.])"), (m) => +m[1] * 60 + +m[2]],
+    [new RegExp(DUR_PRE + "(\\d+(?:[.,]\\d+)?|une|deux|trois|quatre)\\s*(?:heures?|h)(?![a-z0-9])"), (m) => Math.round((NB[m[1]] || parseFloat(m[1].replace(',', '.'))) * 60)],
+    [new RegExp(DUR_PRE + "(\\d+)\\s*(?:minutes?|min|mn)(?![a-z])"), (m) => +m[1]]
+  ];
+  function trouverDuree(n) {
+    let best = null;
+    for (const [re, fn] of DUR_PATTERNS) {
+      const g = new RegExp(re.source, 'g'); let m;
+      while ((m = g.exec(n))) {
+        // « à 14h » ou « vers 9h30 » est une heure de la journée, pas une durée
+        if (/(?:^|\s)(?:a|vers|des)\s+$/.test(n.slice(0, m.index)) && /^\d+\s*h/.test(m[0])) continue;
+        const v = fn(m);
+        if (v > 0 && v <= 600 && (!best || m.index < best.index)) best = { min: v, index: m.index, length: m[0].length };
+        break;
+      }
+    }
+    return best;
+  }
+
+  const CAT_MOTS = {
+    conformite: ['conformite', 'lcb', 'vigilance', 'kyc', 'lettre de mission', 'declaration d\'adequation', 'rapport d\'adequation', 'recueil', 'reglementaire', 'rgpd', 'ppe', 'justificatif', 'piece d\'identite'],
+    preparation: ['preparer', 'preparation', 'rdv', 'rendez-vous', 'bilan', 'diagnostic', 'simulation', 'proposition', 'preconisation', 'etude'],
+    suivi: ['relancer', 'relance', 'rappeler', 'appeler', 'repondre', 'envoyer', 'transmettre', 'suivi', 'arbitrage', 'versement', 'rachat', 'signature', 'signer'],
+    commercial: ['prospect', 'reseau', 'linkedin', 'partenaire', 'evenement', 'apporteur', 'recommandation', 'newsletter', 'article'],
+    formation: ['formation', 'webinaire', 'webinar', 'veille', 'certification', 'heures de formation'],
+    admin: ['note de frais', 'facture', 'administratif', 'classer', 'ranger', 'archiver', 'agenda', 'conge']
+  };
+  function devinerCat(n) {
+    for (const [id, mots] of Object.entries(CAT_MOTS)) if (mots.some((w) => n.includes(w))) return id;
+    return null;
+  }
+  function trouverClient(texte) {
+    let m = /(?:^|[\s,;(])(?:clients?|clientes?|dossier|famille|[ée]poux|M\.|Mme|Mlle|Mr|Monsieur|Madame)\s+((?:(?:de|du|le|la|d')\s*)?[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+(?:\s+(?:et\s+)?[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+){0,2})/.exec(texte);
+    if (m) return m[1].trim();
+    m = /(?:^|[\s,;(])(?:clients?|clientes?|dossier)\s+([a-zà-ÿ][a-zà-ÿ'’-]{2,})/.exec(texte);
+    if (m && !['pour', 'avant', 'demain', 'urgent', 'avec', 'sur', 'dans', 'est', 'qui', 'les', 'des', 'une'].includes(norm(m[1]))) return m[1].charAt(0).toUpperCase() + m[1].slice(1);
+    return '';
+  }
+
+  /* ---------- Phrase dictée ou tapée -> tâche ----------
+     « Relancer Mme Durand pour la pièce d'identité avant vendredi, 15 minutes, important » */
+  function analyserPhrase(texte, today) {
+    let s = String(texte || '').replace(/\s+/g, ' ').trim();
+    const out = { titre: '', echeance: null, duree: null, enjeu: null, cat: null, client: '', urgent: false };
+    if (!s) return out;
+    const couper = (found) => { s = (s.slice(0, found.index) + ' ' + s.slice(found.index + found.length)); };
+    // La normalisation garde la longueur (les accents français sont précomposés) : les index restent valables.
+    const N = () => { const n = norm(s); return n.length === s.length ? n : s.toLowerCase().replace(/[’`]/g, "'"); };
+    const du = trouverDuree(N()); if (du) { out.duree = du.min; couper(du); }
+    const da = trouverDate(N(), today); if (da) { out.echeance = dkey(da.date); couper(da); }
+    const flags = [
+      [/(?:^|[\s,;])(?:pas urgent|non urgent|pas presse|quand j'ai le temps|peu important|secondaire|enjeu faible)(?![a-z])/, () => { out.enjeu = 1; }],
+      [/(?:^|[\s,;])(?:c'est\s+)?(?:tres urgent|urgente?|urgence|en urgence)(?![a-z])/, () => { out.urgent = true; }],
+      [/(?:^|[\s,;])(?:c'est\s+)?(?:tres important|importante?|prioritaire|priorite haute|enjeu fort)(?![a-z])/, () => { out.enjeu = 3; }]
+    ];
+    for (const [re, fn] of flags) { const m = re.exec(N()); if (m) { fn(); couper({ index: m.index, length: m[0].length }); } }
+    if (out.urgent && !out.echeance) out.echeance = dkey(today);
+    out.client = trouverClient(s);
+    out.cat = devinerCat(norm(s));
+    s = s.replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').replace(/^[\s,;.:-]+|[\s,;.:-]+$/g, '');
+    s = s.replace(/[\s,;]+(?:pour|avant|le|d'ici|d’ici|et|de|à|a|en|pendant)$/i, '').replace(/^[\s,;.:-]+|[\s,;.:-]+$/g, '');
+    out.titre = s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+    return out;
+  }
+
+  /* ---------- Tri des mails par règles ----------
+     m : {de:{nom, adresse}, sujet, apercu, nonLu, drapeau, important, recu: Date} */
+  const AUTO = /no-?reply|noreply|ne-?pas-?repondre|donotreply|do-not-reply|newsletter|notification|mailer-daemon|bounce|marketing|info@|news@/;
+  function evaluerMail(m, regles, today) {
+    const adr = norm(m.de && m.de.adresse), nom = (m.de && (m.de.nom || m.de.adresse)) || 'expéditeur inconnu';
+    const texte = norm((m.sujet || '') + ' ' + (m.apercu || ''));
+    const dans = (liste) => (liste || []).map(norm).filter(Boolean).find((x) => adr.includes(x) || norm(nom).includes(x));
+    let raison = null, enjeu = 2;
+    if (m.drapeau) { raison = 'Marqué d\'un drapeau'; enjeu = 3; }
+    else if (dans(regles.ignorer) || AUTO.test(adr)) return null;
+    else if (dans(regles.vip)) { raison = 'Expéditeur prioritaire'; enjeu = 3; }
+    else if (m.important) { raison = 'Marqué important par l\'expéditeur'; enjeu = 3; }
+    else {
+      const mot = (regles.mots || []).find((w) => w && texte.includes(norm(w)));
+      if (mot && m.nonLu !== false) raison = 'Mot-clé : ' + mot;
+    }
+    if (!raison) return null;
+    const sujet = String(m.sujet || '(sans objet)').replace(/^(\s*(re|tr|fw|fwd)\s*:\s*)+/i, '').trim();
+    let echeance = null;
+    const mm = /(?:avant|pour|d'ici|au plus tard|date limite\s*:?|echeance\s*:?)\s+(?:le\s+)?[^.;!?\n]{0,30}/.exec(texte);
+    if (mm) { const d = trouverDate(mm[0], today); if (d && d.date >= today) echeance = dkey(d.date); }
+    return {
+      titre: 'Répondre à ' + nom + ' : ' + sujet, raison, enjeu, echeance,
+      cat: devinerCat(texte) || 'suivi', duree: 15
+    };
+  }
+
+  return { pad, dkey, fromKey, addDays, daysBetween, hm, atMin, norm, CATS, CONFIG, Q, urgence, importance, evaluer, trier, serie, semaine, creneauxLibres, planifier, trouverDate, trouverDuree, analyserPhrase, evaluerMail, devinerCat, trouverClient };
+})();
+if (typeof module !== 'undefined') module.exports = L;
+
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const MODE = FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey ? 'firebase' : 'local';
+const { pad, dkey, fromKey, addDays, daysBetween } = L;
+
+/* Stockage de l'appareil : si le navigateur le refuse, on garde en mémoire le temps de la session. */
+const mem = {};
+const lsGet = (k) => { try { const v = localStorage.getItem(k); return v == null ? (mem[k] ?? null) : v; } catch { return mem[k] ?? null; } };
+const lsSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); } catch {} };
+
+const S = {
+  tasks: new Map(), config: {}, traites: [], me: null, syncKind: 'local',
+  view: 'jour', filtre: 'toutes', recherche: '',
+  // Propre à l'appareil, jamais envoyé dans le cloud : comptes mail/agenda, rendez-vous, propositions du brief
+  comptes: [], events: [], cals: [], props: [], dernierBrief: 0, eventsMaj: 0, occupe: '', focus: null
+};
+function cfg() {
+  const d = clone(L.CONFIG), c = S.config || {};
+  return {
+    heures: { ...d.heures, ...(c.heures || {}) },
+    cats: d.cats.map((x) => ({ ...x, enjeu: (c.enjeux && c.enjeux[x.id]) || x.enjeu })),
+    regles: { ...d.regles, ...(c.regles || {}) },
+    comptes: { ...d.comptes, ...(c.comptes || {}) },
+    calMasques: c.calMasques || []
+  };
+}
+const cat = (id) => cfg().cats.find((c) => c.id === id) || { nom: 'Autre', emoji: '📌' };
+const catNom = (id) => cat(id).nom;
+const qNom = (q) => L.Q[q].emoji + ' ' + L.Q[q].nom;
+
+/* ============================================================
+   STOCKAGE : local (appareil) ou Firebase (synchronisé)
+   ============================================================ */
+const strip = (o) => { const c = clone(o); delete c.id; return c; };
+const LocalStore = {
+  key: 'cadence-local',
+  load() {
+    try {
+      const j = JSON.parse(lsGet(this.key) || '{}');
+      S.tasks = new Map(Object.entries(j.tasks || {}).map(([id, t]) => [id, { ...t, id }]));
+      S.config = j.config || {}; S.traites = j.traites || [];
+    } catch {}
+  },
+  save() { lsSet(this.key, JSON.stringify({ tasks: Object.fromEntries([...S.tasks].map(([id, t]) => [id, strip(t)])), config: S.config, traites: S.traites })); },
+  putTask(t) { S.tasks.set(t.id, t); this.save(); changed(); },
+  delTask(id) { S.tasks.delete(id); this.save(); changed(); },
+  saveConfig(c) { S.config = c; this.save(); changed(); },
+  saveTraites(a) { S.traites = a; this.save(); }
+};
+let FB = null;
+const unsubs = [];
+const FireStore = {
+  putTask(t) { S.tasks.set(t.id, t); changed(); FB.F.setDoc(FB.F.doc(FB.db, 'taches', t.id), strip(t)).catch(writeError); },
+  delTask(id) { S.tasks.delete(id); changed(); FB.F.deleteDoc(FB.F.doc(FB.db, 'taches', id)).catch(writeError); },
+  saveConfig(c) { S.config = c; changed(); FB.F.setDoc(FB.F.doc(FB.db, 'config', 'app'), clone(c)).catch(writeError); },
+  saveTraites(a) { S.traites = a; FB.F.setDoc(FB.F.doc(FB.db, 'etat', 'mails'), { ids: a }).catch(writeError); }
+};
+const store = MODE === 'firebase' ? FireStore : LocalStore;
+function writeError(e) {
+  toast(e && e.code === 'permission-denied' ? "Refusé : ce compte n'est pas autorisé dans les règles Firebase." : "Enregistrement impossible. Vérifie la connexion et réessaie.");
+  console.error(e);
+}
+const Appareil = {
+  key: 'cadence-appareil',
+  load() {
+    try {
+      const j = JSON.parse(lsGet(this.key) || '{}');
+      S.comptes = j.comptes || []; S.props = j.props || []; S.cals = j.cals || [];
+      S.dernierBrief = j.dernierBrief || 0; S.eventsMaj = j.eventsMaj || 0; S.focus = j.focus || null;
+      S.events = (j.events || []).map((e) => ({ ...e, debut: new Date(e.debut), fin: new Date(e.fin) }));
+    } catch {}
+  },
+  save() { lsSet(this.key, JSON.stringify({ comptes: S.comptes, props: S.props, cals: S.cals, dernierBrief: S.dernierBrief, eventsMaj: S.eventsMaj, events: S.events, focus: S.focus })); }
+};
+
+async function startFirebase() {
+  const base = 'https://www.gstatic.com/firebasejs/' + FB_VER + '/';
+  let A, U, F;
+  try { [A, U, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]); }
+  catch { $('#boot').textContent = "Impossible de charger l'app : vérifie la connexion internet puis rouvre-la."; return; }
+  const app = A.initializeApp(FIREBASE_CONFIG), auth = U.getAuth(app);
+  let db;
+  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  catch { db = F.getFirestore(app); }
+  FB = { A, U, F, app, auth, db };
+  U.onAuthStateChanged(auth, (u) => {
+    if (u) { S.me = (u.email || '').toLowerCase(); cfgRecue = false; showApp(); listen(); }
+    else { stopListen(); S.me = null; showLogin(); }
+  });
+}
+let metaT = null, cfgRecue = false;
+function listen() {
+  stopListen();
+  const { F, db } = FB;
+  unsubs.push(F.onSnapshot(F.collection(db, 'taches'), { includeMetadataChanges: true }, (snap) => {
+    const m = new Map(); snap.forEach((d) => m.set(d.id, { ...d.data(), id: d.id })); S.tasks = m; metaT = snap.metadata; updateSync(); changed();
+  }, listenError));
+  unsubs.push(F.onSnapshot(F.doc(db, 'config', 'app'), (snap) => { S.config = snap.exists() ? snap.data() : {}; changed(); if (!cfgRecue) { cfgRecue = true; demarrerComptes(); } }, listenError));
+  unsubs.push(F.onSnapshot(F.doc(db, 'etat', 'mails'), (snap) => { S.traites = snap.exists() ? (snap.data().ids || []) : []; }, listenError));
+}
+function stopListen() { while (unsubs.length) { try { unsubs.pop()(); } catch {} } }
+function listenError(e) { console.error(e); S.syncKind = e && e.code === 'permission-denied' ? 'denied' : 'error'; renderSync(); }
+function updateSync() {
+  if (MODE !== 'firebase') return;
+  const pend = metaT && metaT.hasPendingWrites;
+  if (!navigator.onLine) S.syncKind = pend ? 'offline-pending' : 'offline';
+  else if (pend) S.syncKind = 'pending';
+  else if (metaT && metaT.fromCache) S.syncKind = 'connecting';
+  else S.syncKind = 'ok';
+  renderSync();
+}
+window.addEventListener('online', updateSync);
+window.addEventListener('offline', updateSync);
+function renderSync() {
+  const el = $('#sync'); if (!el) return;
+  const t = { local: 'Sur cet appareil', ok: 'Synchronisé', pending: 'Envoi…', connecting: 'Connexion…', offline: 'Hors ligne', 'offline-pending': 'Hors ligne, à envoyer', denied: 'Accès refusé', error: 'Erreur de synchro' }[S.syncKind] || '';
+  el.textContent = t; el.classList.toggle('bad', S.syncKind === 'denied' || S.syncKind === 'error');
+}
+
+/* ---------- Écrans ---------- */
+function showLogin() { $('#boot').hidden = true; $('#app').hidden = true; $('#login').hidden = false; }
+function showApp() { $('#boot').hidden = true; $('#login').hidden = true; $('#app').hidden = false; render(); }
+$('#login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#l-err'); err.textContent = '';
+  const email = $('#l-email').value.trim(), pass = $('#l-pass').value;
+  if (!email || !pass) { err.textContent = 'Indique ton e-mail et ton mot de passe.'; return; }
+  $('#l-go').disabled = true;
+  try { await FB.U.signInWithEmailAndPassword(FB.auth, email, pass); }
+  catch (x) { const c = (x && x.code) || ''; err.textContent = c.includes('network') ? 'Pas de connexion internet.' : c.includes('too-many') ? "Trop d'essais. Patiente quelques minutes." : 'E-mail ou mot de passe incorrect.'; }
+  $('#l-go').disabled = false;
+});
+$('#l-reset').addEventListener('click', async () => {
+  const err = $('#l-err'), info = $('#l-info'); err.textContent = ''; info.textContent = '';
+  const email = $('#l-email').value.trim();
+  if (!email) { err.textContent = "Saisis d'abord ton e-mail ci-dessus."; return; }
+  try { FB.auth.languageCode = 'fr'; await FB.U.sendPasswordResetEmail(FB.auth, email); info.textContent = "Si ce compte existe, un e-mail vient d'être envoyé pour choisir un nouveau mot de passe."; }
+  catch (x) { err.textContent = ((x && x.code) || '').includes('network') ? 'Pas de connexion internet.' : "Envoi impossible. Vérifie l'adresse."; }
+});
+
+/* ============================================================
+   TÂCHES
+   ============================================================ */
+let PLAN = null;
+const ouvertes = () => [...S.tasks.values()].filter((t) => !t.fait);
+function plan() { if (!PLAN) PLAN = L.planifier([...S.tasks.values()], S.events, cfg(), new Date()); return PLAN; }
+function changed() {
+  PLAN = null; if ($('#app').hidden) return;
+  const a = document.activeElement;
+  if (a && a.id === 'search') { majListe(); return; }
+  // Réglages : on ne reconstruit pas l'écran pendant que tu passes d'un champ à l'autre
+  if (S.view === 'reglages' && a && $('#view').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  render();
+}
+const today = () => fromKey(dkey(new Date()));
+const ev = (t) => L.evaluer(t, today());
+
+function creerTache(p, origine) {
+  const c = cfg(), cat = p.cat || 'autre';
+  const t = {
+    id: uid(), titre: p.titre, client: p.client || '', cat, note: p.note || '',
+    echeance: p.echeance || null, duree: p.duree || 30,
+    enjeu: p.enjeu || (c.cats.find((x) => x.id === cat) || {}).enjeu || 2,
+    forceQ: null, pasAvant: null, fait: false, faitLe: null, creeLe: Date.now(), origine: origine || 'manuel'
+  };
+  if (p.mail) t.mail = p.mail;
+  store.putTask(t);
+  return t;
+}
+const BRAVOS = ['Bien joué 👏', 'Une de moins ✅', 'Ça avance 🚀', 'Bravo 💪', 'Et hop, réglé ✨', 'Joli 🙌'];
+const faitesLe = (k) => [...S.tasks.values()].filter((t) => t.fait && t.faitLe && dkey(new Date(t.faitLe)) === k);
+function basculer(id) {
+  const t = S.tasks.get(id); if (!t) return;
+  const fait = !t.fait;
+  if (S.focus && S.focus.id === id) { S.focus = null; Appareil.save(); }
+  store.putTask({ ...t, fait, faitLe: fait ? Date.now() : null });
+  if (!fait) return;
+  const tk = dkey(new Date()), bouclee = !plan().blocs.some((b) => b.jour === tk);
+  const n = L.serie([...S.tasks.values()], cfg().heures.jours, today());
+  let msg = BRAVOS[Math.floor(Math.random() * BRAVOS.length)];
+  if (bouclee) msg = "Journée bouclée 🎉 Plus rien de prévu aujourd'hui.";
+  else if (faitesLe(tk).length === 1 && n >= 2) msg += ' Série de ' + n + ' jours 🔥';
+  confettis(bouclee ? 80 : 28);
+  toast(msg, { label: 'Annuler', fn: () => basculer(id) });
+}
+/* Confettis : partent de l'endroit touché. Rien si le système demande moins d'animations. */
+let dernierPoint = null;
+document.addEventListener('pointerdown', (e) => { dernierPoint = { x: e.clientX, y: e.clientY }; }, true);
+function confettis(n) {
+  if (!document.body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const o = dernierPoint || { x: innerWidth / 2, y: innerHeight / 2 }, cols = ['#1f8a66', '#e2553a', '#2a7ab8', '#e9ad14', '#7b61d6', '#58c39e'];
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('i'); el.className = 'confetti'; el.style.left = o.x + 'px'; el.style.top = o.y + 'px'; el.style.background = cols[i % cols.length];
+    if (i % 3 === 0) el.style.borderRadius = '50%';
+    document.body.appendChild(el);
+    const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * (n > 40 ? 280 : 150), dx = Math.cos(a) * d, dy = Math.sin(a) * d - 70;
+    el.animate([{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: .65 }, { transform: `translate(${dx * 1.1}px,${dy + 110}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)' });
+    setTimeout(() => el.remove(), 1500);
+  }
+}
+/* Chrono « Je m'y mets » : une tâche à la fois, le temps prévu défile. */
+function demarrerFocus(id) {
+  const t = S.tasks.get(id); if (!t || t.fait) return;
+  S.focus = { id, debut: Date.now(), fin: Date.now() + (t.duree || 30) * 6e4, sonne: false }; Appareil.save();
+  closeSheet(); S.view = 'jour'; window.scrollTo(0, 0); render();
+}
+function arreterFocus() { S.focus = null; Appareil.save(); render(); }
+function majFocus() {
+  const f = S.focus, el = $('#focus-time'); if (!f) return;
+  const reste = f.fin - Date.now(), total = f.fin - f.debut;
+  if (el) {
+    const sec = Math.abs(Math.round(reste / 1000));
+    el.textContent = (reste < 0 ? '+' : '') + pad(Math.floor(sec / 60)) + ':' + pad(sec % 60);
+    el.classList.toggle('over', reste < 0);
+    $('#focus-bar').style.width = Math.max(0, Math.min(100, 100 - reste / total * 100)) + '%';
+  }
+  if (reste <= 0 && !f.sonne) { f.sonne = true; Appareil.save(); const t = S.tasks.get(f.id); if (t) toast('Temps prévu écoulé ⏰ Terminé ?', { label: "C'est fait", fn: () => basculer(f.id) }); }
+}
+setInterval(() => { if (S.focus && !document.hidden) majFocus(); }, 1000);
+function prochainJourOuvre(from) {
+  const jours = cfg().heures.jours; let d = addDays(from, 1);
+  for (let i = 0; i < 7 && !jours.includes(d.getDay()); i++) d = addDays(d, 1);
+  return d;
+}
+function plusTard(id) {
+  const t = S.tasks.get(id); if (!t) return;
+  const d = prochainJourOuvre(today());
+  if (S.focus && S.focus.id === id) { S.focus = null; Appareil.save(); }
+  store.putTask({ ...t, pasAvant: dkey(d) });
+  toast('Reportée à ' + fmtJour(d), { label: 'Annuler', fn: () => store.putTask({ ...S.tasks.get(id), pasAvant: t.pasAvant || null }) });
+}
+function placer(id, q) {
+  const t = S.tasks.get(id); if (!t) return;
+  const auto = L.evaluer({ ...t, forceQ: null }, today()).q;
+  store.putTask({ ...t, forceQ: q === auto ? null : q });
+}
+
+/* ---------- Formats ---------- */
+const fmtH = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const fmtJour = (d) => d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtCourt = (d) => d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+function fmtDuree(m) { if (m < 60) return m + ' min'; const h = Math.floor(m / 60), r = m % 60; return h + ' h' + (r ? ' ' + pad(r) : ''); }
+function fmtEch(k) {
+  if (!k) return '';
+  const d = daysBetween(today(), fromKey(k));
+  if (d < 0) return 'en retard de ' + (-d) + ' j';
+  if (d === 0) return "aujourd'hui"; if (d === 1) return 'demain';
+  return fmtCourt(fromKey(k));
+}
+function pourquoi(t, e) {
+  const parts = [L.Q[e.q].aide];
+  if (t.echeance) parts.push('échéance ' + fmtEch(t.echeance));
+  if (t.client) parts.push(t.client);
+  if (e.force && !e.rattrape) parts.push('case choisie par toi');
+  if (e.rattrape) parts.push("l'échéance a repris la main sur ton classement");
+  return parts.join(' · ');
+}
+
+/* ============================================================
+   VUES
+   ============================================================ */
+const TITRES = { jour: "Aujourd'hui", taches: 'Tâches', matrice: 'Matrice', brief: 'Brief', reglages: 'Réglages' };
+function render() {
+  $('#view-title').textContent = TITRES[S.view];
+  const d = fmtJour(new Date()); $('#top-date').innerHTML = `<span class="long">${esc(d.charAt(0).toUpperCase() + d.slice(1))}</span><span class="short">${esc(fmtCourt(new Date()))}</span>`;
+  $$('#tabs button').forEach((b) => b.dataset.view === S.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const n = S.props.length, badge = $('#brief-badge'); badge.hidden = !n; badge.textContent = n;
+  renderSync();
+  const keep = window.scrollY;
+  $('#view').innerHTML = ({ jour: vueJour, taches: vueTaches, matrice: vueMatrice, brief: vueBrief, reglages: vueReglages })[S.view]();
+  window.scrollTo(0, keep);
+  majFocus();
+}
+
+/* ---------- Aujourd'hui ---------- */
+function carteMaintenant(p, now) {
+  const tk = dkey(now), open = ouvertes();
+  const foc = S.focus && S.tasks.get(S.focus.id);
+  if (foc && !foc.fait) {
+    const e = ev(foc);
+    return `<section class="card now focus a-now" data-q="${e.q}"><p class="when">Tu t'y es mis à ${fmtH(new Date(S.focus.debut))} · ${fmtDuree(foc.duree || 30)} prévues</p>
+      <button class="what" data-act="open" data-id="${foc.id}">${cat(foc.cat).emoji} ${esc(foc.titre)}</button>
+      <div class="timer"><span class="num" id="focus-time">--:--</span><div class="bar"><i id="focus-bar"></i></div></div>
+      <div class="row-btns"><button class="btn big" data-act="toggle" data-id="${foc.id}">C'est fait ✓</button><button class="btn quiet" data-act="stopfocus">Arrêter le chrono</button><button class="btn quiet" data-act="later" data-id="${foc.id}">Plus tard</button></div></section>`;
+  }
+  if (!open.length) {
+    if (S.tasks.size) return `<section class="card now a-now"><p class="what">Tout est fait 🎉</p><p class="why">Rien d'autre à l'horizon. Une idée te vient ? Écris-la ou dicte-la en haut de l'écran.</p></section>`;
+    return `<section class="card now a-now"><p class="what">Bienvenue 👋</p>
+      <ol class="steps"><li><b>Dis ou écris</b> ce que tu as à faire, comme ça te vient : « Relancer Mme Durand avant vendredi, 15 min ».</li><li><b>Cadence classe</b> par importance et urgence, puis cale chaque tâche dans ton agenda.</li><li><b>Tu suis le fil</b> : une seule chose à faire à la fois, affichée ici.</li></ol>
+      <div class="row-btns"><button class="btn" data-act="exemple">Essayer avec un exemple</button></div></section>`;
+  }
+  const enCours = S.events.find((e) => !e.journee && e.debut <= now && e.fin > now);
+  const auj = p.blocs.filter((b) => b.jour === tk && b.fin > now);
+  const b = auj[0] || p.blocs.find((x) => x.debut > now);
+  if (!b) {
+    return `<section class="card now a-now"><p class="what">Agenda plein 😮</p><p class="why">Aucun créneau libre dans les dix prochains jours. Vérifie tes horaires de travail dans les réglages, ou allège ton agenda.</p></section>`;
+  }
+  const t = S.tasks.get(b.id), e = ev(t);
+  if (enCours) {
+    return `<section class="card now a-now"><p class="when">En rendez-vous jusqu'à ${fmtH(enCours.fin)}</p><p class="what">📍 ${esc(enCours.titre || 'Rendez-vous')}</p>
+      <p class="why">Ensuite, ${b.jour === tk ? 'à ' + fmtH(b.debut) : fmtCourt(b.debut) + ' à ' + fmtH(b.debut)} : ${esc(t.titre)}</p></section>`;
+  }
+  let when;
+  if (b.jour === tk && b.debut - now <= 5 * 6e4) when = `Maintenant, jusqu'à ${fmtH(b.fin)}`;
+  else if (b.jour === tk) when = `Prochain créneau à ${fmtH(b.debut)}, pendant ${fmtDuree(Math.round((b.fin - b.debut) / 6e4))}`;
+  else when = `Prochaine tâche ${fmtCourt(b.debut)} à ${fmtH(b.debut)}`;
+  const part = b.parties > 1 ? ` (partie ${b.partie} sur ${b.parties})` : '';
+  return `<section class="card now a-now" data-q="${e.q}"><p class="when">${when}</p><button class="what" data-act="open" data-id="${t.id}">${cat(t.cat).emoji} ${esc(t.titre)}</button><p class="why">${esc(pourquoi(t, e))}${part}</p>
+    <div class="row-btns"><button class="btn big" data-act="focus" data-id="${t.id}">Je m'y mets ▶</button><button class="btn secondary" data-act="toggle" data-id="${t.id}">C'est fait ✓</button><button class="btn quiet" data-act="later" data-id="${t.id}">Plus tard</button></div></section>`;
+}
+function ruban(p, now) {
+  const c = cfg(), h = c.heures, tk = dkey(now), d0 = fromKey(tk);
+  const evs = S.events.filter((e) => e.fin > d0 && e.debut < addDays(d0, 1));
+  const journee = evs.filter((e) => e.journee), heure = evs.filter((e) => !e.journee);
+  const blocs = p.blocs.filter((b) => b.jour === tk);
+  const minOf = (d) => Math.max(0, Math.min(1440, Math.round((d - d0) / 6e4)));
+  let a = L.hm(h.debut), z = L.hm(h.fin);
+  heure.forEach((e) => { a = Math.min(a, minOf(e.debut)); z = Math.max(z, minOf(e.fin)); });
+  a = Math.floor(a / 60) * 60; z = Math.ceil(z / 60) * 60;
+  const PX = 1.5, y = (m) => Math.round((m - a) * PX);
+  const boite = (s, f) => { const hgt = Math.max(15, y(f) - y(s) - 2); return { hgt, mini: hgt < 36 }; };
+  let html = '';
+  for (let m = a; m <= z; m += 60) html += `<span class="h" style="top:${y(m)}px">${pad(m / 60)}:00</span><span class="hl" style="top:${y(m)}px"></span>`;
+  if (h.pauseDebut && h.pauseFin && L.hm(h.pauseFin) > L.hm(h.pauseDebut)) html += `<div class="pause" style="top:${y(L.hm(h.pauseDebut))}px;height:${y(L.hm(h.pauseFin)) - y(L.hm(h.pauseDebut))}px">Pause</div>`;
+  heure.forEach((e) => {
+    const s = minOf(e.debut), f = minOf(e.fin);
+    const k = boite(s, f);
+    html += `<div class="it ev ${k.mini ? 'mini' : ''}" style="top:${y(s)}px;height:${k.hgt}px"><span><b>${esc(e.titre || 'Rendez-vous')}</b></span><small>${fmtH(e.debut)} – ${fmtH(e.fin)}</small></div>`;
+  });
+  blocs.forEach((b) => {
+    const t = S.tasks.get(b.id); if (!t) return;
+    const s = minOf(b.debut), f = minOf(b.fin);
+    const k = boite(s, f);
+    html += `<button class="it bl ${k.mini ? 'mini' : ''}" data-q="${b.q}" data-act="open" data-id="${t.id}" style="top:${y(s)}px;height:${k.hgt}px"><span>${cat(t.cat).emoji} ${esc(t.titre)}</span><small>${fmtH(b.debut)} – ${fmtH(b.fin)}${t.client && !k.mini ? ' · ' + esc(t.client) : ''}</small></button>`;
+  });
+  const nm = now.getHours() * 60 + now.getMinutes();
+  if (nm >= a && nm <= z) html += `<div class="nowline" style="top:${y(nm)}px"></div>`;
+  const ouvre = h.jours.includes(now.getDay());
+  const tete = journee.length ? `<div class="allday">${journee.map((e) => `<span class="chip"><b>${esc(e.titre || 'Journée entière')}</b></span>`).join('')}</div>` : '';
+  const agenda = S.comptes.length ? '' : `<p class="hint" style="margin-bottom:12px">Agenda non connecté : la journée est planifiée sur tes seuls horaires de travail. <button class="btn small quiet" data-act="go" data-view="reglages">Connecter un agenda</button></p>`;
+  const faites = faitesLe(tk).length, aFaire = new Set(blocs.map((b) => b.id)).size, tot = faites + aFaire;
+  const resteMin = Math.round(blocs.reduce((s, b) => s + (b.fin - b.debut) / 6e4, 0));
+  const C = 2 * Math.PI * 19;
+  const anneau = tot ? `<div class="ring" role="img" aria-label="${faites} tâches faites sur ${tot} aujourd'hui"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" class="bg"/><circle cx="24" cy="24" r="19" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - faites / tot)}" transform="rotate(-90 24 24)"/></svg><span class="num">${faites}/${tot}</span></div>` : '';
+  const bilan = tot ? `<p class="hint">${faites ? faites + ' faite' + (faites > 1 ? 's' : '') + (aFaire ? ', ' : ' ✨') : ''}${aFaire ? aFaire + ' à venir · ' + fmtDuree(resteMin) + ' de tâches' : ''}</p>` : '';
+  return `<section class="card a-ruban"><div class="jhead"><div><h2>Ma journée</h2>${bilan}</div>${anneau}</div>${agenda}${tete}${ouvre || heure.length || blocs.length ? `<div class="ruban" style="height:${y(z) + 8}px">${html}</div>` : `<p class="hint">Jour non travaillé : rien n'est planifié aujourd'hui.</p>`}</section>`;
+}
+function carteElan() {
+  const all = [...S.tasks.values()], n = L.serie(all, cfg().heures.jours, today()), sem = L.semaine(all, today());
+  const total = sem.reduce((a, d) => a + d.n, 0), max = Math.max(3, ...sem.map((d) => d.n)), tk = dkey(new Date());
+  if (!total && !n) return `<div class="card elan"><h2>Mon élan</h2><p class="hint">Termine une première tâche pour lancer ta série 🔥</p></div>`;
+  const J = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+  return `<div class="card elan"><h2>Mon élan</h2><div class="elan-row"><div class="streak"><b class="num">${n}</b><span>${n > 1 ? 'jours' : 'jour'} d'affilée ${n ? '🔥' : ''}</span></div>
+    <div class="bars" role="img" aria-label="${total} tâches terminées sur 7 jours">${sem.map((d) => `<div class="${d.key === tk ? 'today' : ''}"><i style="height:${Math.round(d.n / max * 100)}%"></i><span>${J[d.jour.getDay()]}</span></div>`).join('')}</div></div>
+    <p class="hint">${total} tâche${total > 1 ? 's' : ''} terminée${total > 1 ? 's' : ''} sur 7 jours</p></div>`;
+}
+function joursSuivants(p, now) {
+  const tk = dkey(now), by = new Map();
+  p.blocs.filter((b) => b.jour > tk).forEach((b) => { if (!by.has(b.jour)) by.set(b.jour, []); by.get(b.jour).push(b); });
+  const days = [...by.keys()].slice(0, 5);
+  let html = days.map((k) => {
+    const bl = by.get(k), tot = bl.reduce((s, b) => s + (b.fin - b.debut) / 6e4, 0);
+    return `<div class="dayhead"><h3>${fmtJour(fromKey(k))}</h3><span>${fmtDuree(Math.round(tot))} de tâches</span></div>` + bl.map((b) => {
+      const t = S.tasks.get(b.id);
+      return `<button class="slot" data-act="open" data-id="${b.id}"><span class="t">${fmtH(b.debut)} – ${fmtH(b.fin)}</span><span class="dot" data-q="${b.q}"></span><span class="n">${esc(t.titre)}</span></button>`;
+    }).join('');
+  }).join('');
+  if (!html) html = `<p class="hint">Rien de planifié sur les jours suivants.</p>`;
+  const hors = p.horsDelai.map((id) => S.tasks.get(id)).filter(Boolean);
+  const alerte = hors.length ? `<button class="alert" data-act="hors">${hors.length === 1 ? '1 tâche ne tient pas' : hors.length + ' tâches ne tiennent pas'} avant son échéance : ${hors.slice(0, 3).map((t) => esc(t.titre)).join(', ')}${hors.length > 3 ? '…' : ''}</button>` : '';
+  return `<section class="a-next">${alerte ? alerte + '<div style="height:12px"></div>' : ''}${carteElan()}<div class="card"><h2>Les jours suivants</h2>${html}</div></section>`;
+}
+function vueJour() { const now = new Date(), p = plan(); return `<div class="today">${carteMaintenant(p, now)}${ruban(p, now)}${joursSuivants(p, now)}</div>`; }
+
+/* ---------- Tâches ---------- */
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function ligneTache(t, e, p) {
+  const bl = p && p.blocs.find((b) => b.id === t.id);
+  const meta = [];
+  const tag = e && !t.fait ? `<span class="qtag">${esc(qNom(e.q))}</span>` : '';
+  if (t.client) meta.push(esc(t.client));
+  meta.push(cat(t.cat).emoji + ' ' + esc(catNom(t.cat)));
+  if (t.echeance && !t.fait) { const late = daysBetween(today(), fromKey(t.echeance)) < 0; meta.push(`<span class="${late ? 'late' : ''}">${late ? '' : 'pour '}${fmtEch(t.echeance)}</span>`); }
+  meta.push(fmtDuree(t.duree || 30));
+  if (bl && !t.fait) meta.push('prévue ' + (bl.jour === dkey(new Date()) ? "aujourd'hui" : fmtCourt(bl.debut)) + ' à ' + fmtH(bl.debut));
+  if (p && p.horsDelai.includes(t.id) && !t.fait) meta.push('<span class="late">ne tient pas avant l\'échéance</span>');
+  return `<div class="task ${t.fait ? 'done' : ''}" data-q="${e ? e.q : ''}">
+    <button class="check" data-act="toggle" data-id="${t.id}" aria-label="${t.fait ? 'Rouvrir' : 'Terminer'} : ${esc(t.titre)}">${CHECK}</button>
+    <button class="body" data-act="open" data-id="${t.id}"><span class="title">${esc(t.titre)}</span><span class="meta">${tag}${meta.join(' · ')}</span></button></div>`;
+}
+function listeFiltree() {
+  const rq = L.norm(S.recherche);
+  return L.trier(ouvertes(), today()).filter(({ t }) => (S.filtre === 'toutes' || t.cat === S.filtre) && (!rq || L.norm(t.titre + ' ' + t.client).includes(rq)));
+}
+function majListe() {
+  const el = $('#task-list'); if (!el) return;
+  const p = plan(), list = listeFiltree();
+  el.innerHTML = list.length ? list.map(({ t, e }) => ligneTache(t, e, p)).join('') : `<p class="empty">${ouvertes().length ? 'Aucune tâche ne correspond.' : "Aucune tâche en cours. Ajoute la première en haut de l'écran."}</p>`;
+}
+function vueTaches() {
+  const c = cfg(), p = plan(), all = ouvertes();
+  const n = (id) => all.filter((t) => t.cat === id).length;
+  const chips = [['toutes', 'Toutes', all.length]].concat(c.cats.map((x) => [x.id, x.emoji + ' ' + x.nom, n(x.id)]).filter((x) => x[2] || S.filtre === x[0]));
+  const list = listeFiltree();
+  const faites = [...S.tasks.values()].filter((t) => t.fait).sort((a, b) => (b.faitLe || 0) - (a.faitLe || 0)).slice(0, 40);
+  return `<div class="narrow">
+    <div class="filters">${chips.map(([id, nom, k]) => `<button data-act="filter" data-f="${id}" aria-pressed="${S.filtre === id}">${esc(nom)} <span class="num">${k}</span></button>`).join('')}</div>
+    <input class="search" id="search" type="search" placeholder="Chercher une tâche ou un client" value="${esc(S.recherche)}" aria-label="Chercher une tâche ou un client">
+    <div class="card" id="task-list">${list.length ? list.map(({ t, e }) => ligneTache(t, e, p)).join('') : `<p class="empty">${all.length ? 'Aucune tâche ne correspond.' : 'Aucune tâche en cours. Ajoute la première en haut de l\'écran.'}</p>`}</div>
+    ${faites.length ? `<details class="done-list"><summary>${faites.length} terminée${faites.length > 1 ? 's' : ''}</summary><div class="card">${faites.map((t) => ligneTache(t, null, null)).join('')}</div></details>` : ''}
+  </div>`;
+}
+
+/* ---------- Matrice ---------- */
+function vueMatrice() {
+  const list = L.trier(ouvertes(), today());
+  const cell = (q) => {
+    const items = list.filter((x) => x.e.q === q);
+    return `<section class="cell" data-q="${q}" data-drop="${q}"><h3>${qNom(q)}</h3><p class="aide">${L.Q[q].aide}</p>${items.map(({ t, e }) =>
+      `<button class="mchip" draggable="true" data-act="open" data-id="${t.id}">${esc(t.titre)}<small>${[t.client && esc(t.client), t.echeance && fmtEch(t.echeance), e.force && !e.rattrape ? '<span class="pin">placée par toi</span>' : ''].filter(Boolean).join(' · ')}</small></button>`).join('') || '<p class="hint">Rien ici.</p>'}</section>`;
+  };
+  return `<p class="hint" style="margin-bottom:12px">Les tâches sont classées automatiquement d'après leur échéance et leur enjeu. Glisse une tâche dans une autre case pour corriger, ou ouvre-la pour choisir sa case.</p>
+    <div class="matrix-wrap"><div class="axis-x"><span>Urgent</span><span>Pas urgent</span></div>
+    <div class="axis-y"><span>Important</span><span>Peu important</span></div>
+    <div class="matrix">${cell('q1')}${cell('q2')}${cell('q3')}${cell('q4')}</div></div>`;
+}
+
+/* ---------- Brief ---------- */
+function vueBrief() {
+  const c = cfg();
+  const tete = !S.comptes.length
+    ? `<div class="card"><h2>Aucune boîte mail connectée</h2><p class="hint">Connecte Outlook ou Gmail dans les réglages. Chaque matin, à la première ouverture, l'appli lit les nouveaux mails et te propose les tâches à en tirer. Rien n'entre dans ta liste sans ton accord.</p><div class="row-btns" style="margin-top:12px"><button class="btn" data-act="go" data-view="reglages">Ouvrir les réglages</button></div></div>`
+    : `<div class="card"><div class="row-btns" style="align-items:center"><button class="btn" data-act="analyse" ${S.occupe ? 'disabled' : ''}>${S.occupe === 'mails' ? 'Analyse en cours…' : 'Analyser mes mails'}</button><span class="hint">${S.dernierBrief ? 'Dernière analyse ' + fmtCourt(new Date(S.dernierBrief)) + ' à ' + fmtH(new Date(S.dernierBrief)) : 'Jamais analysé'}</span></div>
+       ${S.comptes.filter((x) => x.erreur).map((x) => `<p class="err" style="margin-top:8px">${esc(x.email)} : reconnexion nécessaire. <button class="btn small secondary" data-act="reco" data-id="${x.id}">Reconnecter</button></p>`).join('')}</div>`;
+  const props = S.props.length ? `<div class="card"><h2>${S.props.length} proposition${S.props.length > 1 ? 's' : ''}</h2>${S.props.map((p) => `<div class="prop">
+      <button class="ptitle" data-act="editprop" data-id="${p.id}">${esc(p.titre)}</button>
+      <p class="meta">${esc(p.raison)} · reçu ${fmtCourt(new Date(p.recu))} à ${fmtH(new Date(p.recu))}${p.echeance ? ' · échéance repérée : ' + fmtEch(p.echeance) : ''} · ${esc(p.compte)}${p.lien ? ` · <a href="${esc(p.lien)}" target="_blank" rel="noopener">Ouvrir le mail</a>` : ''}</p>
+      <div class="row-btns"><button class="btn small" data-act="accept" data-id="${p.id}">Ajouter à mes tâches</button><button class="btn small quiet" data-act="ignore" data-id="${p.id}">Ignorer</button></div></div>`).join('')}
+      <div class="row-btns" style="margin-top:8px"><button class="btn small quiet" data-act="ignoreall">Tout ignorer</button></div></div>`
+    : (S.comptes.length ? `<div class="card"><p class="empty">Aucune proposition en attente.</p></div>` : '');
+  return `<div class="narrow">${tete}${props}<p class="hint" style="margin-top:12px">Règles actuelles : ${c.regles.vip.length} expéditeur${c.regles.vip.length > 1 ? 's' : ''} prioritaire${c.regles.vip.length > 1 ? 's' : ''}, ${c.regles.mots.length} mots-clés, mails marqués d'un drapeau. À ajuster dans les réglages.</p></div>`;
+}
+
+/* ---------- Réglages ---------- */
+function vueReglages() {
+  const c = cfg(), h = c.heures, J = ['D', 'L', 'M', 'M', 'J', 'V', 'S'], NJ = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const redirect = location.origin + location.pathname;
+  return `<div class="narrow">
+  <section class="card"><h2>Horaires de travail</h2>
+    <div class="grid2"><label class="field"><span>Début</span><input type="time" data-h="debut" value="${h.debut}"></label><label class="field"><span>Fin</span><input type="time" data-h="fin" value="${h.fin}"></label>
+    <label class="field"><span>Début de pause</span><input type="time" data-h="pauseDebut" value="${h.pauseDebut}"></label><label class="field"><span>Fin de pause</span><input type="time" data-h="pauseFin" value="${h.pauseFin}"></label></div>
+    <div class="field"><span>Jours travaillés</span><div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button data-act="jour" data-d="${d}" aria-pressed="${h.jours.includes(d)}" aria-label="${NJ[d]}">${J[d]}</button>`).join('')}</div></div>
+    <label class="field"><span>Part du temps libre à remplir de tâches : <b id="charge-val">${h.charge} %</b></span><input type="range" min="40" max="100" step="5" data-h="charge" value="${h.charge}"></label>
+    <p class="hint">Le reste sert de marge pour les imprévus et les appels.</p></section>
+
+  <section class="card"><h2>Enjeu par défaut de chaque catégorie</h2>
+    ${c.cats.map((x) => `<div class="field"><span>${esc(x.nom)}</span><div class="seg">${[[1, 'Faible'], [2, 'Moyen'], [3, 'Fort']].map(([v, n]) => `<button data-act="enjeucat" data-cat="${x.id}" data-v="${v}" aria-pressed="${x.enjeu === v}">${n}</button>`).join('')}</div></div>`).join('')}
+    <p class="hint">Appliqué aux nouvelles tâches. Tu peux toujours changer l'enjeu d'une tâche.</p></section>
+
+  <section class="card"><h2>Mails et agendas</h2>
+    ${S.comptes.map((x) => `<div class="acct"><div class="who">${esc(x.email)}<small>${x.type === 'ms' ? 'Outlook : mails et agenda' : 'Gmail : mails et agenda'}${x.erreur ? ' · reconnexion nécessaire' : ''}</small></div>${x.erreur ? `<button class="btn small secondary" data-act="reco" data-id="${x.id}">Reconnecter</button>` : ''}<button class="btn small quiet" data-act="deco" data-id="${x.id}">Retirer</button></div>`).join('') || '<p class="hint" style="margin-bottom:12px">Aucun compte connecté sur cet appareil.</p>'}
+    ${S.cals.length ? `<div class="field" style="margin-top:12px"><span>Agendas pris en compte</span>${S.cals.map((k) => `<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" data-cal="${esc(k.id)}" ${c.calMasques.includes(k.id) ? '' : 'checked'} style="width:20px;height:20px"> ${esc(k.nom)} <span class="hint">${esc(k.compte)}</span></label>`).join('')}</div>` : ''}
+    <label class="field" style="margin-top:12px"><span>Identifiant d'application Microsoft (Outlook)</span><input type="text" data-compte="msClientId" value="${esc(c.comptes.msClientId)}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocapitalize="off" spellcheck="false"></label>
+    <label class="field"><span>Identifiant client Google (Gmail)</span><input type="text" data-compte="googleClientId" value="${esc(c.comptes.googleClientId)}" placeholder="xxxxxxxx.apps.googleusercontent.com" autocapitalize="off" spellcheck="false"></label>
+    <div class="row-btns"><button class="btn secondary" data-act="co-ms">Connecter un compte Outlook</button><button class="btn secondary" data-act="co-google">Connecter un compte Gmail</button>${S.comptes.length ? `<button class="btn quiet" data-act="maj-agenda" ${S.occupe ? 'disabled' : ''}>Actualiser l'agenda</button>` : ''}</div>
+    <p class="hint" style="margin-top:10px">Lecture seule : l'appli ne modifie ni tes mails ni ton agenda. Les mails et les rendez-vous restent sur cet appareil ; seules les tâches que tu acceptes sont synchronisées. Adresse de retour à déclarer chez Microsoft et Google : <b style="overflow-wrap:anywhere">${esc(redirect)}</b></p></section>
+
+  <section class="card"><h2>Règles du brief</h2>
+    <label class="field"><span>Expéditeurs prioritaires (une adresse ou un domaine par ligne)</span><textarea data-regle="vip" placeholder="notaire@etude-exemple.fr&#10;assureur-exemple.fr">${esc(c.regles.vip.join('\n'))}</textarea></label>
+    <label class="field"><span>Expéditeurs à ignorer</span><textarea data-regle="ignorer">${esc(c.regles.ignorer.join('\n'))}</textarea></label>
+    <label class="field"><span>Mots-clés qui déclenchent une proposition (un par ligne)</span><textarea data-regle="mots" style="min-height:150px">${esc(c.regles.mots.join('\n'))}</textarea></label></section>
+
+  <section class="card"><h2>Mes données</h2>
+    <p class="hint" style="margin-bottom:12px">${MODE === 'firebase' ? 'Synchronisé, connecté en tant que ' + esc(S.me || '') + '.' : "Mode local : les tâches restent sur cet appareil. Ajoute la configuration Firebase pour les retrouver sur ton téléphone et ton ordinateur."}</p>
+    <div class="row-btns"><button class="btn quiet" data-act="export">Exporter mes tâches</button><label class="btn quiet">Importer<input type="file" id="import" accept="application/json,.json" hidden></label>
+    ${MODE === 'firebase' ? '<button class="btn quiet" data-act="logout">Se déconnecter</button>' : ''}<button class="btn danger" data-act="effacer">Effacer toutes les tâches</button></div>
+    <p class="hint" style="margin-top:12px">Cadence ${APP_VERSION}</p></section></div>`;
+}
+
+/* ============================================================
+   FEUILLE : créer / modifier une tâche
+   ============================================================ */
+function closeSheet() { $('#sheet-root').innerHTML = ''; document.body.style.overflow = ''; }
+function openSheet(html) {
+  $('#sheet-root').innerHTML = `<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  document.body.style.overflow = 'hidden'; $('#toast').hidden = true;
+}
+const sheetOpen = () => !!$('#sheet-root').firstChild;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sheetOpen()) closeSheet(); });
+$('#sheet-root').addEventListener('click', (e) => { if (e.target.matches('[data-scrim]') || e.target.closest('[data-close]')) closeSheet(); });
+
+// src : tâche existante, ou brouillon {titre, ...} ; opts.prop : proposition de mail à accepter
+function openTask(src, opts = {}) {
+  const existe = src.id && S.tasks.has(src.id), c = cfg();
+  const t = { titre: '', client: '', cat: 'autre', echeance: '', duree: 30, enjeu: 2, forceQ: null, pasAvant: '', note: '', ...src };
+  const durees = [10, 15, 30, 45, 60, 90, 120, 180]; if (!durees.includes(t.duree)) durees.push(t.duree); durees.sort((a, b) => a - b);
+  const t0 = today(), ven = addDays(t0, (5 - t0.getDay() + 7) % 7);
+  const rac = [["Aujourd'hui", dkey(t0)], ['Demain', dkey(addDays(t0, 1))]];
+  if (dkey(ven) > dkey(addDays(t0, 1))) rac.push(['Vendredi', dkey(ven)]);
+  rac.push(['Dans 1 semaine', dkey(addDays(t0, 7))], ['Sans date', '']);
+  const plus = !!(t.forceQ || t.pasAvant || t.note);
+  openSheet(`<div class="sheet-head"><h2>${existe ? 'Modifier la tâche' : 'Nouvelle tâche'}</h2><button class="x" data-close aria-label="Fermer">×</button></div>
+  <form id="f-task">
+    <label class="field"><span>Quoi</span><input id="f-titre" value="${esc(t.titre)}" required></label>
+    <div class="field"><span>Pour quand</span><div class="picks" id="f-rac">${rac.map(([n, v]) => `<button type="button" data-v="${v}">${n}</button>`).join('')}<input id="f-ech" type="date" value="${esc(t.echeance || '')}" aria-label="Autre date"></div></div>
+    <div class="field"><span>Combien de temps</span><div class="picks" id="f-duree">${durees.map((d) => `<button type="button" data-v="${d}" aria-pressed="${d === t.duree}">${fmtDuree(d)}</button>`).join('')}</div></div>
+    <div class="field"><span>Enjeu</span><div class="seg" id="f-enjeu">${[[1, '🌱 Faible'], [2, '⚖️ Moyen'], [3, '⭐ Fort']].map(([v, n]) => `<button type="button" data-v="${v}" aria-pressed="${t.enjeu === v}">${n}</button>`).join('')}</div></div>
+    <div class="grid2"><label class="field"><span>Client (nom seulement)</span><input id="f-client" value="${esc(t.client)}" autocomplete="off"></label>
+    <label class="field"><span>Catégorie</span><select id="f-cat">${c.cats.map((x) => `<option value="${x.id}" ${x.id === t.cat ? 'selected' : ''}>${x.emoji} ${esc(x.nom)}</option>`).join('')}</select></label></div>
+    <details class="plus" id="f-plus" ${plus ? 'open' : ''}><summary>Plus d'options</summary>
+      <div class="grid2"><label class="field"><span>Case de la matrice</span><select id="f-q"><option value="">Automatique${existe ? ' (' + L.Q[L.evaluer({ ...t, forceQ: null }, today()).q].nom + ')' : ''}</option>${Object.entries(L.Q).map(([k, v]) => `<option value="${k}" ${t.forceQ === k ? 'selected' : ''}>${v.emoji} ${v.nom}</option>`).join('')}</select></label>
+      <label class="field"><span>Pas avant le</span><input id="f-pas" type="date" value="${esc(t.pasAvant || '')}"></label></div>
+      <label class="field"><span>Note (aucun détail patrimonial : elle est stockée en ligne)</span><textarea id="f-note">${esc(t.note || '')}</textarea></label>
+    </details>
+    ${t.mail && t.mail.lien ? `<p class="hint" style="margin-bottom:12px">Issue d'un mail de ${esc(t.mail.de || '')}. <a href="${esc(t.mail.lien)}" target="_blank" rel="noopener" style="color:var(--accent)">Ouvrir le mail</a></p>` : ''}
+    <p class="err" id="f-err" role="alert"></p>
+    <div class="row-btns"><button class="btn" id="f-save">${existe ? 'Enregistrer' : 'Ajouter'}</button>
+    ${existe ? `${t.fait ? '' : `<button class="btn secondary" type="button" id="f-focus">Je m'y mets ▶</button>`}<button class="btn quiet" type="button" id="f-done">${t.fait ? 'Rouvrir' : "C'est fait ✓"}</button><button class="btn danger" type="button" id="f-del">Supprimer</button>` : ''}</div>
+  </form>`);
+  let enjeu = t.enjeu, duree = t.duree;
+  const presser = (sel, fn) => $$(sel + ' button').forEach((b) => b.setAttribute('aria-pressed', fn(b)));
+  const syncEch = () => presser('#f-rac', (b) => b.dataset.v === $('#f-ech').value);
+  syncEch();
+  $('#f-rac').addEventListener('click', (x) => { const b = x.target.closest('button'); if (!b) return; $('#f-ech').value = b.dataset.v; syncEch(); });
+  $('#f-ech').addEventListener('input', syncEch);
+  $('#f-duree').addEventListener('click', (x) => { const b = x.target.closest('button'); if (!b) return; duree = +b.dataset.v; presser('#f-duree', (k) => k === b); });
+  $('#f-enjeu').addEventListener('click', (x) => { const b = x.target.closest('button'); if (!b) return; enjeu = +b.dataset.v; presser('#f-enjeu', (k) => k === b); });
+  if (!existe) $('#f-cat').addEventListener('change', () => { const k = c.cats.find((x) => x.id === $('#f-cat').value); if (k) { enjeu = k.enjeu; presser('#f-enjeu', (b) => +b.dataset.v === enjeu); } });
+  $('#f-task').addEventListener('submit', (x) => {
+    x.preventDefault();
+    const titre = $('#f-titre').value.trim();
+    if (!titre) { $('#f-err').textContent = "Indique ce qu'il y a à faire."; return; }
+    const data = { titre, client: $('#f-client').value.trim(), cat: $('#f-cat').value, echeance: $('#f-ech').value || null, duree, enjeu, forceQ: $('#f-q').value || null, pasAvant: $('#f-pas').value || null, note: $('#f-note').value.trim() };
+    if (existe) store.putTask({ ...S.tasks.get(t.id), ...data });
+    else {
+      const n = creerTache({ ...data, mail: t.mail }, opts.prop ? 'mail' : (t.origine || 'manuel'));
+      if (data.forceQ || data.pasAvant) store.putTask({ ...n, forceQ: data.forceQ, pasAvant: data.pasAvant });
+      if (opts.prop) retirerProp(opts.prop.id);
+    }
+    closeSheet();
+  });
+  if (existe) {
+    $('#f-done').addEventListener('click', () => { closeSheet(); basculer(t.id); });
+    if ($('#f-focus')) $('#f-focus').addEventListener('click', () => demarrerFocus(t.id));
+    let arme = false;
+    $('#f-del').addEventListener('click', () => {
+      if (!arme) { arme = true; $('#f-del').textContent = 'Confirmer la suppression'; return; }
+      const copie = S.tasks.get(t.id); if (S.focus && S.focus.id === t.id) { S.focus = null; Appareil.save(); }
+      store.delTask(t.id); closeSheet();
+      toast('Tâche supprimée', { label: 'Annuler', fn: () => store.putTask(copie) });
+    });
+  } else setTimeout(() => $('#f-titre').focus(), 50);
+}
+
+/* ============================================================
+   SAISIE RAPIDE ET DICTÉE
+   ============================================================ */
+const cText = $('#c-text');
+let parVoix = false;
+function apercu() {
+  const p = L.analyserPhrase(cText.value, today()), chips = [];
+  if (p.titre) {
+    if (p.echeance) chips.push(['Échéance', fmtEch(p.echeance)]);
+    if (p.duree) chips.push(['Durée', fmtDuree(p.duree)]);
+    if (p.enjeu) chips.push(['Enjeu', p.enjeu === 3 ? 'fort' : 'faible']);
+    if (p.client) chips.push(['Client', p.client]);
+    if (p.cat) chips.push(['Catégorie', catNom(p.cat)]);
+  }
+  $('#c-parsed').innerHTML = chips.map(([k, v]) => `<span class="chip">${k} <b>${esc(v)}</b></span>`).join('');
+}
+cText.addEventListener('input', () => { parVoix = false; apercu(); });
+$('#composer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const p = L.analyserPhrase(cText.value, today());
+  if (!p.titre) { cText.focus(); return; }
+  const t = creerTache(p, parVoix ? 'voix' : 'manuel');
+  cText.value = ''; parVoix = false; apercu();
+  toast('Ajoutée dans « ' + qNom(ev(t).q) + ' »', { label: 'Modifier', fn: () => openTask(S.tasks.get(t.id)) });
+});
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('#c-mic').addEventListener('click', () => {
+  const mic = $('#c-mic');
+  if (rec) { rec.stop(); return; }
+  if (!SR) { cText.focus(); toast('La dictée intégrée n\'existe pas dans ce navigateur. Touche le micro du clavier pour dicter dans le champ.'); return; }
+  const base = cText.value ? cText.value.trim() + ' ' : '';
+  rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = false;
+  rec.onresult = (e) => { cText.value = base + [...e.results].map((r) => r[0].transcript).join(' '); parVoix = true; apercu(); };
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Micro refusé. Autorise le micro pour ce site, ou utilise le micro du clavier.');
+    else if (e.error === 'no-speech') toast('Rien entendu. Réessaie en parlant près du micro.');
+    else if (e.error !== 'aborted') toast('Dictée interrompue. Tu peux utiliser le micro du clavier.');
+  };
+  rec.onend = () => { rec = null; mic.classList.remove('listening'); mic.setAttribute('aria-label', 'Dicter une tâche'); if (cText.value) cText.focus(); };
+  try { rec.start(); mic.classList.add('listening'); mic.setAttribute('aria-label', 'Arrêter la dictée'); } catch { rec = null; }
+});
+
+/* ============================================================
+   COMPTES : Outlook (Microsoft Graph) et Gmail (Google), en lecture seule.
+   Les jetons restent sur l'appareil.
+   ============================================================ */
+const REDIRECT = location.origin + location.pathname;
+const MS_SCOPE = 'offline_access User.Read Mail.Read Calendars.Read';
+const MS_BASE = 'https://login.microsoftonline.com/common/oauth2/v2.0/';
+const G_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly';
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const hash = (s) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };
+
+async function msConnect(hint) {
+  const id = cfg().comptes.msClientId.trim();
+  if (!id) { toast("Renseigne d'abord l'identifiant d'application Microsoft (voir le LISEZ-MOI)."); return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const state = 'ms.' + uid();
+  try { sessionStorage.setItem('cadence-pkce', JSON.stringify({ verifier, state, clientId: id })); } catch {}
+  const q = new URLSearchParams({ client_id: id, response_type: 'code', redirect_uri: REDIRECT, response_mode: 'query', scope: MS_SCOPE, code_challenge: challenge, code_challenge_method: 'S256', state, prompt: 'select_account' });
+  if (hint) q.set('login_hint', hint);
+  location.assign(MS_BASE + 'authorize?' + q);
+}
+async function msToken(body, clientId) {
+  const r = await fetch(MS_BASE + 'token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: clientId, scope: MS_SCOPE, ...body }) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description || j.error || 'Connexion Microsoft refusée');
+  return j;
+}
+async function msRetour(code, state) {
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('cadence-pkce') || 'null'); sessionStorage.removeItem('cadence-pkce'); } catch {}
+  if (!saved || saved.state !== state) { toast('Connexion Microsoft interrompue. Recommence depuis les réglages.'); return; }
+  try {
+    const j = await msToken({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: saved.verifier }, saved.clientId);
+    const me = await (await fetch('https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName', { headers: { Authorization: 'Bearer ' + j.access_token } })).json();
+    const email = (me.mail || me.userPrincipalName || 'Compte Microsoft').toLowerCase();
+    S.comptes = S.comptes.filter((c) => !(c.type === 'ms' && c.email === email));
+    S.comptes.push({ id: uid(), type: 'ms', email, clientId: saved.clientId, access: j.access_token, refresh: j.refresh_token || '', exp: Date.now() + (j.expires_in || 3600) * 1000 });
+    Appareil.save(); toast('Outlook connecté : ' + email);
+    S.view = 'reglages';
+  } catch (e) { toast(e.message); }
+}
+async function jeton(c, interactif) {
+  if (c.access && c.exp > Date.now() + 60000) return c.access;
+  if (c.type === 'ms') {
+    try {
+      if (!c.refresh) throw new Error('expiré');
+      const j = await msToken({ grant_type: 'refresh_token', refresh_token: c.refresh }, c.clientId || cfg().comptes.msClientId.trim());
+      Object.assign(c, { access: j.access_token, refresh: j.refresh_token || c.refresh, exp: Date.now() + (j.expires_in || 3600) * 1000, erreur: false });
+      Appareil.save(); return c.access;
+    } catch { c.erreur = true; Appareil.save(); return null; }
+  }
+  // Google : jeton d'une heure, renouvelé par une fenêtre Google (demande un geste de ta part)
+  if (!interactif) { c.erreur = true; Appareil.save(); return null; }
+  try { const tok = await gDemander(c.email); Object.assign(c, tok, { erreur: false }); Appareil.save(); return c.access; }
+  catch { c.erreur = true; Appareil.save(); return null; }
+}
+let gLib = null;
+function gCharger() {
+  if (!gLib) gLib = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = () => { gLib = null; ko(new Error('Google injoignable')); }; document.head.appendChild(s); });
+  return gLib;
+}
+async function gDemander(hint) {
+  const id = cfg().comptes.googleClientId.trim();
+  if (!id) throw new Error("Renseigne d'abord l'identifiant client Google (voir le LISEZ-MOI).");
+  await gCharger();
+  return new Promise((ok, ko) => {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: id, scope: G_SCOPE, login_hint: hint || undefined,
+      callback: (r) => r && r.access_token ? ok({ access: r.access_token, exp: Date.now() + (+r.expires_in || 3600) * 1000 }) : ko(new Error((r && r.error_description) || 'Connexion Google refusée')),
+      error_callback: (e) => ko(new Error(e && e.type === 'popup_closed' ? 'Fenêtre Google fermée' : 'Connexion Google impossible (fenêtre bloquée ?)'))
+    });
+    client.requestAccessToken({ prompt: hint ? '' : 'select_account' });
+  });
+}
+async function gConnect() {
+  try {
+    const tok = await gDemander();
+    const p = await (await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', { headers: { Authorization: 'Bearer ' + tok.access } })).json();
+    const email = (p.emailAddress || 'Compte Google').toLowerCase();
+    S.comptes = S.comptes.filter((c) => !(c.type === 'google' && c.email === email));
+    S.comptes.push({ id: uid(), type: 'google', email, ...tok });
+    Appareil.save(); toast('Gmail connecté : ' + email); render(); majAgenda(true);
+  } catch (e) { toast(e.message); }
+}
+async function api(c, url, interactif, headers) {
+  const tok = await jeton(c, interactif);
+  if (!tok) throw new Error('reconnexion');
+  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok, ...(headers || {}) } });
+  if (r.status === 401) { c.access = ''; c.exp = 0; if (c.type === 'google') c.erreur = true; Appareil.save(); throw new Error('reconnexion'); }
+  if (!r.ok) throw new Error('Erreur ' + r.status);
+  return r.json();
+}
+
+/* ---------- Agenda ---------- */
+async function lireAgenda(c, de, a, interactif) {
+  const cals = [], events = [], masques = cfg().calMasques;
+  if (c.type === 'ms') {
+    const L1 = await api(c, 'https://graph.microsoft.com/v1.0/me/calendars?$select=id,name&$top=50', interactif);
+    for (const k of L1.value || []) {
+      const cid = 'ms:' + hash(c.email + k.id); cals.push({ id: cid, nom: k.name, compte: c.email });
+      if (masques.includes(cid)) continue;
+      let url = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(k.id)}/calendarView?startDateTime=${de.toISOString()}&endDateTime=${a.toISOString()}&$select=subject,start,end,isAllDay,showAs,isCancelled&$top=200`;
+      for (let page = 0; url && page < 5; page++) {
+        const j = await api(c, url, interactif, { Prefer: 'outlook.timezone="UTC"' });
+        for (const e of j.value || []) {
+          if (e.isCancelled) continue;
+          events.push({ debut: new Date(e.start.dateTime.replace(/Z?$/, 'Z')), fin: new Date(e.end.dateTime.replace(/Z?$/, 'Z')), titre: e.subject || '', journee: !!e.isAllDay, libre: e.showAs === 'free', cal: cid });
+        }
+        url = j['@odata.nextLink'];
+      }
+    }
+  } else {
+    const L1 = await api(c, 'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=50', interactif);
+    for (const k of L1.items || []) {
+      const cid = 'g:' + hash(c.email + k.id); cals.push({ id: cid, nom: k.summaryOverride || k.summary, compte: c.email });
+      if (masques.includes(cid)) continue;
+      const j = await api(c, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(k.id)}/events?timeMin=${de.toISOString()}&timeMax=${a.toISOString()}&singleEvents=true&orderBy=startTime&maxResults=250`, interactif);
+      for (const e of j.items || []) {
+        if (e.status === 'cancelled' || !e.start) continue;
+        const journee = !!e.start.date;
+        events.push({ debut: journee ? fromKey(e.start.date) : new Date(e.start.dateTime), fin: journee ? fromKey(e.end.date) : new Date(e.end.dateTime), titre: e.summary || '', journee, libre: e.transparency === 'transparent', cal: cid });
+      }
+    }
+  }
+  // Un évènement « journée entière » d'Outlook arrive à minuit UTC : on le recale sur le jour local
+  events.forEach((e) => { if (e.journee && c.type === 'ms') { e.debut = new Date(e.debut.getUTCFullYear(), e.debut.getUTCMonth(), e.debut.getUTCDate()); e.fin = new Date(e.fin.getUTCFullYear(), e.fin.getUTCMonth(), e.fin.getUTCDate()); } });
+  return { cals, events };
+}
+async function majAgenda(interactif) {
+  if (!S.comptes.length || S.occupe) return;
+  S.occupe = 'agenda';
+  const de = today(), a = addDays(de, 11); let cals = [], events = [], ok = 0;
+  for (const c of S.comptes) {
+    try { const r = await lireAgenda(c, de, a, interactif); cals = cals.concat(r.cals); events = events.concat(r.events); ok++; }
+    catch (e) { cals = cals.concat(S.cals.filter((k) => k.compte === c.email)); events = events.concat(S.events.filter((x) => cals.some((k) => k.id === x.cal && k.compte === c.email))); }
+  }
+  S.cals = cals; S.events = events.sort((x, y) => x.debut - y.debut); if (ok) S.eventsMaj = Date.now();
+  S.occupe = ''; Appareil.save(); changed();
+  if (interactif) toast(ok === S.comptes.length ? 'Agenda à jour' : 'Agenda partiellement à jour : un compte demande une reconnexion.');
+}
+
+/* ---------- Mails -> propositions ---------- */
+async function lireMails(c, depuis, interactif) {
+  const out = [];
+  if (c.type === 'ms') {
+    const j = await api(c, `https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$top=50&$orderby=receivedDateTime desc&$filter=receivedDateTime ge ${depuis.toISOString()}&$select=id,subject,from,receivedDateTime,bodyPreview,isRead,flag,importance,webLink`, interactif);
+    for (const m of j.value || []) {
+      const f = (m.from && m.from.emailAddress) || {};
+      out.push({ id: 'ms:' + hash(m.id), de: { nom: f.name || '', adresse: f.address || '' }, sujet: m.subject || '', apercu: m.bodyPreview || '', nonLu: !m.isRead, drapeau: !!(m.flag && m.flag.flagStatus === 'flagged'), important: m.importance === 'high', recu: new Date(m.receivedDateTime), lien: m.webLink || '', compte: c.email });
+    }
+  } else {
+    const j = await api(c, `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent('in:inbox after:' + Math.floor(depuis / 1000))}`, interactif);
+    for (const ref of j.messages || []) {
+      const m = await api(c, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${ref.id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From`, interactif);
+      const hd = (n) => ((m.payload && m.payload.headers) || []).find((h) => h.name.toLowerCase() === n) || {};
+      const from = hd('from').value || '', mm = /^\s*"?([^"<]*)"?\s*<([^>]+)>/.exec(from), lab = m.labelIds || [];
+      out.push({ id: 'g:' + hash(m.id), de: { nom: mm ? mm[1].trim() : '', adresse: mm ? mm[2] : from.trim() }, sujet: hd('subject').value || '', apercu: m.snippet || '', nonLu: lab.includes('UNREAD'), drapeau: lab.includes('STARRED'), important: false, recu: new Date(+m.internalDate), lien: 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(c.email) + '#inbox/' + m.threadId, compte: c.email });
+    }
+  }
+  return out;
+}
+async function analyserMails(interactif) {
+  if (!S.comptes.length || S.occupe) return;
+  S.occupe = 'mails'; if (S.view === 'brief') render();
+  // Depuis la dernière analyse (au plus 7 jours en arrière) ; la première fois, les 2 derniers jours
+  const depuis = new Date(S.dernierBrief ? Math.max(S.dernierBrief - 3600e3, Date.now() - 7 * 864e5) : Date.now() - 2 * 864e5);
+  const regles = cfg().regles, t0 = today(); let neuves = 0, echecs = 0;
+  for (const c of S.comptes) {
+    try {
+      for (const m of await lireMails(c, depuis, interactif)) {
+        if (S.traites.includes(m.id) || S.props.some((p) => p.id === m.id)) continue;
+        const r = L.evaluerMail(m, regles, t0);
+        if (!r) continue;
+        S.props.push({ id: m.id, ...r, de: m.de.nom || m.de.adresse, recu: +m.recu, lien: m.lien, compte: m.compte }); neuves++;
+      }
+    } catch { echecs++; }
+  }
+  S.props.sort((a, b) => b.enjeu - a.enjeu || b.recu - a.recu);
+  if (echecs < S.comptes.length) S.dernierBrief = Date.now();
+  S.occupe = ''; Appareil.save(); render();
+  if (interactif || neuves) toast(echecs ? 'Un compte demande une reconnexion.' : neuves ? neuves + ' proposition' + (neuves > 1 ? 's' : '') + ' dans le brief' : 'Aucun nouveau mail à traiter', neuves && S.view !== 'brief' ? { label: 'Voir', fn: () => go('brief') } : null);
+}
+function retirerProp(id) {
+  S.props = S.props.filter((p) => p.id !== id); Appareil.save();
+  store.saveTraites([...S.traites.filter((x) => x !== id), id].slice(-800));
+  render();
+}
+function accepter(p) { creerTache({ titre: p.titre, cat: p.cat, enjeu: p.enjeu, echeance: p.echeance, duree: p.duree, mail: { de: p.de, lien: p.lien } }, 'mail'); retirerProp(p.id); toast('Ajoutée à tes tâches'); }
+// À l'ouverture : agenda rafraîchi s'il date de plus de 15 min, brief lancé une fois par jour
+function demarrerComptes() {
+  if (!S.comptes.length || document.hidden) return;
+  // Bibliothèque Google chargée d'avance : la fenêtre de reconnexion s'ouvre alors au premier clic
+  if (S.comptes.some((c) => c.type === 'google')) gCharger().catch(() => {});
+  const run = async () => {
+    if (Date.now() - S.eventsMaj > 15 * 6e4) await majAgenda(false);
+    if (dkey(new Date(S.dernierBrief || 0)) !== dkey(new Date())) await analyserMails(false);
+  };
+  run();
+}
+
+/* ============================================================
+   ACTIONS
+   ============================================================ */
+function go(v) { S.view = v; window.scrollTo(0, 0); render(); }
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); });
+function saveCfg(patch) { store.saveConfig({ ...S.config, ...patch }); }
+function exemple() {
+  const k = (n) => dkey(addDays(today(), n));
+  [
+    { titre: 'Compléter le dossier de conformité du client Martin', client: 'Martin', cat: 'conformite', echeance: k(0), duree: 45, enjeu: 3 },
+    { titre: 'Préparer le rendez-vous de bilan de Mme Leroy', client: 'Leroy', cat: 'preparation', echeance: k(2), duree: 90, enjeu: 3 },
+    { titre: 'Relancer M. Bernard pour sa pièce d\'identité', client: 'Bernard', cat: 'suivi', echeance: k(1), duree: 10, enjeu: 2 },
+    { titre: 'Rédiger la proposition d\'arbitrage du dossier Petit', client: 'Petit', cat: 'suivi', echeance: k(6), duree: 60, enjeu: 3 },
+    { titre: 'Répondre à l\'invitation du club d\'entrepreneurs', cat: 'commercial', echeance: k(1), duree: 10, enjeu: 1 },
+    { titre: 'Suivre le webinaire sur la loi de finances', cat: 'formation', echeance: k(12), duree: 60, enjeu: 2 },
+    { titre: 'Classer les pièces reçues cette semaine', cat: 'admin', duree: 30, enjeu: 1 }
+  ].forEach((t) => creerTache(t, 'exemple'));
+  toast('Exemple chargé. Tu peux tout effacer dans les réglages.');
+}
+function telecharger(nom, texte) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([texte], { type: 'application/json' })); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+let armeEffacer = 0;
+$('#view').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.dataset.id, act = b.dataset.act;
+  if (act === 'open') { const t = S.tasks.get(id); if (t) openTask(t); }
+  else if (act === 'toggle') basculer(id);
+  else if (act === 'later') plusTard(id);
+  else if (act === 'focus') demarrerFocus(id);
+  else if (act === 'stopfocus') arreterFocus();
+  else if (act === 'go') go(b.dataset.view);
+  else if (act === 'exemple') exemple();
+  else if (act === 'hors') { S.filtre = 'toutes'; S.recherche = ''; go('taches'); }
+  else if (act === 'filter') { S.filtre = b.dataset.f; render(); }
+  else if (act === 'analyse') analyserMails(true);
+  else if (act === 'accept') { const p = S.props.find((x) => x.id === id); if (p) accepter(p); }
+  else if (act === 'ignore') retirerProp(id);
+  else if (act === 'ignoreall') { const ids = S.props.map((p) => p.id); S.props = []; Appareil.save(); store.saveTraites([...S.traites, ...ids].slice(-800)); render(); }
+  else if (act === 'editprop') { const p = S.props.find((x) => x.id === id); if (p) openTask({ titre: p.titre, cat: p.cat, enjeu: p.enjeu, echeance: p.echeance, duree: p.duree, mail: { de: p.de, lien: p.lien } }, { prop: p }); }
+  else if (act === 'jour') { const d = +b.dataset.d, h = cfg().heures, jours = h.jours.includes(d) ? h.jours.filter((x) => x !== d) : [...h.jours, d]; saveCfg({ heures: { ...h, jours } }); }
+  else if (act === 'enjeucat') saveCfg({ enjeux: { ...(S.config.enjeux || {}), [b.dataset.cat]: +b.dataset.v } });
+  else if (act === 'co-ms') msConnect();
+  else if (act === 'co-google') gConnect();
+  else if (act === 'reco') {
+    const c = S.comptes.find((x) => x.id === id); if (!c) return;
+    if (c.type === 'ms') msConnect(c.email);
+    else { c.access = ''; c.exp = 0; jeton(c, true).then((t) => { render(); if (t) { toast('Compte reconnecté'); majAgenda(false); } else toast('Reconnexion impossible. Réessaie.'); }); }
+  }
+  else if (act === 'deco') { const c = S.comptes.find((x) => x.id === id); S.comptes = S.comptes.filter((x) => x.id !== id); if (c) { const ids = S.cals.filter((k) => k.compte === c.email).map((k) => k.id); S.events = S.events.filter((x) => !ids.includes(x.cal)); S.cals = S.cals.filter((k) => k.compte !== c.email); S.props = S.props.filter((p) => p.compte !== c.email); } Appareil.save(); changed(); }
+  else if (act === 'maj-agenda') majAgenda(true);
+  else if (act === 'export') telecharger('cadence-' + dkey(new Date()) + '.json', JSON.stringify({ app: 'cadence', version: APP_VERSION, exporteLe: new Date().toISOString(), config: S.config, taches: [...S.tasks.values()] }, null, 2));
+  else if (act === 'logout') FB.U.signOut(FB.auth);
+  else if (act === 'effacer') {
+    if (Date.now() - armeEffacer > 5000) { armeEffacer = Date.now(); b.textContent = 'Confirmer : tout effacer'; return; }
+    armeEffacer = 0; [...S.tasks.keys()].forEach((k) => store.delTask(k)); toast('Toutes les tâches sont effacées');
+  }
+});
+$('#view').addEventListener('input', (e) => {
+  if (e.target.id === 'search') {
+    S.recherche = e.target.value; majListe();
+  }
+  if (e.target.dataset.h === 'charge') $('#charge-val').textContent = e.target.value + ' %';
+});
+$('#view').addEventListener('change', (e) => {
+  const el = e.target, lignes = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
+  if (el.dataset.h) { const h = cfg().heures; saveCfg({ heures: { ...h, [el.dataset.h]: el.dataset.h === 'charge' ? +el.value : el.value } }); }
+  else if (el.dataset.regle) saveCfg({ regles: { ...cfg().regles, [el.dataset.regle]: lignes(el.value) } });
+  else if (el.dataset.compte) saveCfg({ comptes: { ...cfg().comptes, [el.dataset.compte]: el.value.trim() } });
+  else if (el.dataset.cal) { const m = cfg().calMasques, id = el.dataset.cal; saveCfg({ calMasques: el.checked ? m.filter((x) => x !== id) : [...m, id] }); majAgenda(false); }
+  else if (el.id === 'import' && el.files[0]) {
+    el.files[0].text().then((txt) => {
+      const j = JSON.parse(txt); if (!Array.isArray(j.taches)) throw new Error();
+      j.taches.forEach((t) => { if (t && t.titre) store.putTask({ ...t, id: t.id || uid() }); });
+      toast(j.taches.length + ' tâches importées');
+    }).catch(() => toast("Ce fichier n'est pas un export de Cadence."));
+  }
+});
+/* Glisser-déposer dans la matrice (ordinateur) */
+let dragId = null;
+$('#view').addEventListener('dragstart', (e) => { const c = e.target.closest('.mchip'); if (c) { dragId = c.dataset.id; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch {} } });
+$('#view').addEventListener('dragover', (e) => { const c = e.target.closest('[data-drop]'); if (c && dragId) { e.preventDefault(); $$('.cell.over').forEach((x) => x !== c && x.classList.remove('over')); c.classList.add('over'); } });
+$('#view').addEventListener('dragleave', (e) => { const c = e.target.closest('[data-drop]'); if (c && !c.contains(e.relatedTarget)) c.classList.remove('over'); });
+$('#view').addEventListener('drop', (e) => { const c = e.target.closest('[data-drop]'); if (c && dragId) { e.preventDefault(); placer(dragId, c.dataset.drop); } dragId = null; });
+$('#view').addEventListener('dragend', () => { dragId = null; $$('.cell.over').forEach((x) => x.classList.remove('over')); });
+
+/* ---------- Message bref ---------- */
+let toastT = null;
+function toast(msg, action) {
+  const el = $('#toast'); el.textContent = msg;
+  if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = () => { el.hidden = true; action.fn(); }; el.appendChild(b); }
+  el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, action ? 6000 : 3500);
+}
+
+/* ============================================================
+   DÉMARRAGE
+   ============================================================ */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+/* Mise à jour automatique : on compare APP_VERSION à version.json (sans cache) à chaque retour dans l'app. */
+async function checkUpdate() {
+  if (location.protocol !== 'https:') return;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const { version } = await r.json();
+    if (!version || version === APP_VERSION || lsGet('cadence-upd') === version) return;
+    lsSet('cadence-upd', version);
+    const go2 = async () => {
+      try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch {}
+      try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
+      location.reload();
+    };
+    if (sheetOpen() || cText.value) toast('Nouvelle version ' + version + ' disponible', { label: 'Mettre à jour', fn: go2 });
+    else { toast('Mise à jour vers la version ' + version + '…'); setTimeout(go2, 800); }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUpdate(); if (!sheetOpen()) changed(); if (S.me && (MODE !== 'firebase' || cfgRecue)) demarrerComptes(); } });
+// Chaque minute : le plan suit l'heure
+setInterval(() => { if (document.hidden || $('#app').hidden) return; PLAN = null; if (S.view === 'jour' && !sheetOpen()) render(); }, 60000);
+
+async function boot() {
+  Appareil.load();
+  if (MODE !== 'firebase') LocalStore.load();
+  const q = new URLSearchParams(location.search);
+  if (q.get('code') && (q.get('state') || '').startsWith('ms.')) { await msRetour(q.get('code'), q.get('state')); history.replaceState(null, '', location.pathname); }
+  else if (q.get('error')) { toast('Connexion annulée : ' + (q.get('error_description') || q.get('error')).slice(0, 120)); history.replaceState(null, '', location.pathname); }
+  checkUpdate();
+  if (MODE === 'firebase') startFirebase();
+  else { S.me = 'local'; S.syncKind = 'local'; showApp(); demarrerComptes(); }
+}
+window.__cadence = { S, L, store, render, plan, cfg, go, analyserMails, majAgenda, Appareil };
+boot();
+})();
+</script>
+</body>
+</html>
