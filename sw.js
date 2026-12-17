@@ -1,5 +1,5 @@
 // Cadence — cache hors-ligne. Change VERSION à chaque mise à jour.
-const VERSION = 'cadence-1.1.1';
+const VERSION = 'cadence-1.2.0';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener('activate', (e) => {
