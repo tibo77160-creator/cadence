@@ -323,7 +323,7 @@ const FIREBASE_CONFIG = {
   appId: "1:579428854879:web:70b036c8c217af144d7fea"
 };
 
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 const FB_VER = '10.12.2';
 
 /* ============================================================
@@ -668,15 +668,77 @@ const L = (() => {
   /* ---------- Tri des mails par règles ----------
      m : {de:{nom, adresse}, sujet, apercu, nonLu, drapeau, important, recu: Date} */
   const AUTO = /no-?reply|noreply|ne-?pas-?repondre|donotreply|do-not-reply|newsletter|notification|mailer-daemon|bounce|marketing|info@|news@/;
+  // Urgence exprimée dans le message, demande de rendez-vous, et signature en fin de message
+  const URGENT = /(^|[^a-z])urgen(t|ts|te|tes|ce)([^a-z]|$)|au plus vite|des que possible|sans delai|(^|[^a-z])asap([^a-z]|$)/;
+  const DEMANDE_RDV = /(convenir|fixer|prendre|caler|planifier|organiser|programmer|souhait[a-z]*|aimerais|voudrais|propos[a-z]*)[^.!?]{0,60}(rendez-vous|rdv)|(rendez-vous|rdv)[^.!?]{0,40}(possible|disponib)/;
+  const SIGLES = ['ASV', 'PER', 'PEA', 'PEE', 'SCPI', 'OPCI', 'SCI', 'SARL', 'SAS', 'SASU', 'EURL', 'LMNP', 'IFI', 'RIB', 'IBAN', 'CNI', 'KYC', 'RDV', 'PDF', 'TVA', 'CGP', 'FIP', 'FCPI', 'URGENT', 'MERCI'];
+  /* Signature en fin de message. Elle prime sur le nom de l'expéditeur ; si elle est incomplète
+     (prénom seul, nom seul, initiale), elle est complétée par le nom d'affichage ou l'adresse quand ils concordent. */
+  const FORMULE = /(cordialement|bien a vous|bien a toi|salutations(?: distinguees)?|bonne journee|bonne soiree|bonne reception|bon week-end|a bientot|amicalement|respectueusement|merci d'avance|merci par avance|d'avance merci|merci beaucoup|merci)[\s,.!:;-]*$/;
+  const T_CIV = /^(M\.|Mme|Mlle|Mr|Me|Dr)$/, T_INIT = /^[A-ZÀ-Ý]\.$/, T_PART = /^(de|du|le|la|d'|DE|DU|LE|LA|D')$/, T_CAPS = /^[A-ZÀ-Ý][A-ZÀ-Ý'’-]+$/, T_CAP = /^[A-ZÀ-Ý][a-zà-ÿ]+(?:[-'’][A-ZÀ-Ý]?[a-zà-ÿ]+)*$/;
+  const PAS_NOM = ['cordialement', 'merci', 'salutations', 'distinguees', 'bonjour', 'bonsoir', 'bien', 'bonne', 'bon', 'journee', 'soiree', 'reception', 'week-end', 'avance', 'beaucoup', 'bientot', 'amicalement', 'respectueusement', 'monsieur', 'madame', 'mademoiselle', 'maitre', 'vous', 'toi', 'ps'];
+  const tc = (x) => String(x).toLowerCase().replace(/(^|[-'’ ])([a-zà-ÿ])/g, (y, a, b) => a + b.toUpperCase());
+  function signataire(apercu, de) {
+    const mots = String(apercu || '').replace(/\s+/g, ' ').replace(/[\s.,;!]+$/, '').split(' ').filter(Boolean);
+    // La fin du message, tant qu'elle ressemble à un nom (5 mots au plus)
+    let i = mots.length; const fin = [];
+    while (i > 0 && fin.length < 5) {
+      const w = mots[i - 1].replace(/,$/, '');
+      if (PAS_NOM.includes(norm(w)) || !(T_CIV.test(w) || T_INIT.test(w) || T_PART.test(w) || T_CAPS.test(w) || T_CAP.test(w))) break;
+      fin.unshift(w); i--;
+    }
+    while (fin.length && /^(de|du|le|la|d')$/.test(fin[0])) { fin.shift(); i++; }
+    if (!fin.length) return null;
+    const apresFormule = FORMULE.test(norm(mots.slice(0, i).join(' ')));
+    const civ = T_CIV.test(fin[0]) ? fin.shift() : '';
+    const maj = fin.filter((w) => T_CAPS.test(w) && !/^(DE|DU|LE|LA)$/.test(w)), cap = fin.filter((w) => T_CAP.test(w)), ini = fin.find((w) => T_INIT.test(w)) || '';
+    let prenom = '', nom = '', seul = '';
+    if (maj.length) {
+      if (maj.every((w) => SIGLES.includes(w))) return null;
+      // Nom en capitales (particules comprises), prénom en minuscules ; tout en capitales : le premier mot est le prénom
+      const k = fin.findIndex((w) => T_CAPS.test(w)), l = fin.length - [...fin].reverse().findIndex((w) => T_CAPS.test(w));
+      const bloc = fin.slice(k, l).filter((w) => !T_INIT.test(w));
+      if (!cap.length && !ini && maj.length >= 2 && bloc.length === maj.length) { prenom = tc(bloc[0]); nom = tc(bloc.slice(1).join(' ')); }
+      else { nom = tc(bloc.join(' ')); prenom = cap.join(' ') || ini; }
+      if (!apresFormule && !(cap.length && maj.some((w) => w.length >= 3))) return null;
+    } else {
+      if (!apresFormule) return null;
+      if (cap.length >= 2) { prenom = cap[0]; nom = cap.slice(1).join(' '); }
+      else if (cap.length === 1) { if (civ || ini) { nom = cap[0]; prenom = ini; } else seul = cap[0]; }
+      else return null;
+    }
+    // Complément par l'expéditeur : nom d'affichage d'abord, adresse ensuite (supposée prenom.nom)
+    const aff = (de && de.nom && !/@/.test(de.nom) ? de.nom.replace(/["']/g, ' ').split(/\s+/).filter(Boolean) : []).map((w) => (T_CAPS.test(w) ? tc(w) : w));
+    const adr = String((de && de.adresse) || '').split('@')[0].split(/[._-]+/).filter((w) => /^[a-zà-ÿ]{2,}$/i.test(w)).map(tc);
+    const eq = (x, y) => norm(x) === norm(y), initOk = (p) => !ini || norm(p).startsWith(norm(ini[0]));
+    for (const src of [aff, adr]) {
+      if (src.length < 2) continue;
+      const tete = src[0], reste = src.slice(1).join(' '), queue = src[src.length - 1], debut = src.slice(0, -1).join(' ');
+      if (seul) {
+        if (eq(tete, seul)) { prenom = seul; nom = reste; seul = ''; break; }
+        if (eq(queue, seul) || eq(reste, seul)) { nom = seul; prenom = eq(queue, seul) ? debut : tete; seul = ''; break; }
+      } else if (nom && (!prenom || T_INIT.test(prenom))) {
+        if (eq(reste, nom) && initOk(tete)) { prenom = tete; break; }
+        if (eq(queue, nom) && initOk(debut)) { prenom = debut; break; }
+        if (eq(tete, nom) && initOk(reste)) { prenom = reste; break; }
+      } else if (prenom && !nom) {
+        if (eq(tete, prenom)) { nom = reste; break; }
+        if (eq(queue, prenom)) { nom = debut; break; }
+      }
+    }
+    return { prenom, nom, seul, civ };
+  }
   function evaluerMail(m, regles, today) {
     const adr = norm(m.de && m.de.adresse), nom = (m.de && (m.de.nom || m.de.adresse)) || 'expéditeur inconnu';
     const texte = norm((m.sujet || '') + ' ' + (m.apercu || ''));
     const dans = (liste) => (liste || []).map(norm).filter(Boolean).find((x) => adr.includes(x) || norm(nom).includes(x));
+    const urgent = URGENT.test(texte);
     let raison = null, enjeu = 2;
     if (m.drapeau) { raison = 'Marqué d\'un drapeau'; enjeu = 3; }
     else if (dans(regles.ignorer) || AUTO.test(adr)) return null;
     else if (dans(regles.vip)) { raison = 'Expéditeur prioritaire'; enjeu = 3; }
     else if (m.important) { raison = 'Marqué important par l\'expéditeur'; enjeu = 3; }
+    else if (urgent && m.nonLu !== false) { raison = 'Demande urgente'; enjeu = 3; }
     else {
       const mot = (regles.mots || []).find((w) => w && texte.includes(norm(w)));
       if (mot && m.nonLu !== false) raison = 'Mot-clé : ' + mot;
@@ -686,9 +748,16 @@ const L = (() => {
     let echeance = null;
     const mm = /(?:avant|pour|d'ici|au plus tard|date limite\s*:?|echeance\s*:?)\s+(?:le\s+)?[^.;!?\n]{0,30}/.exec(texte);
     if (mm) { const d = trouverDate(mm[0], today); if (d && d.date >= today) echeance = dkey(d.date); }
+    // Une demande urgente sans date : à traiter le jour même
+    if (urgent && !echeance) { echeance = dkey(today); enjeu = 3; }
+    // Signature « NOM Prénom » en fin de message : c'est la personne concernée
+    const sig = signataire(m.apercu, m.de);
+    let qui = nom;
+    if (sig && sig.nom) qui = sig.prenom ? sig.prenom + ' ' + sig.nom : (sig.civ ? sig.civ + ' ' : '') + sig.nom;
+    else if (sig) { const x = sig.prenom || sig.seul; qui = norm(nom).includes(norm(x)) ? nom : x + ' (' + nom + ')'; }
     return {
-      titre: 'Répondre à ' + nom + ' : ' + sujet, raison, enjeu, echeance,
-      cat: devinerCat(texte) || 'suivi', duree: 15
+      titre: (DEMANDE_RDV.test(texte) ? 'Fixer un rendez-vous avec ' : 'Répondre à ') + qui + ' : ' + sujet, raison, enjeu, echeance,
+      cat: devinerCat(texte) || 'suivi', duree: 15, client: (sig && sig.nom) || ''
     };
   }
 
@@ -740,6 +809,7 @@ const L = (() => {
       "- enjeu : 3 si un client, un dossier réglementaire ou une échéance ferme est en jeu ; 2 pour une demande courante ; 1 si c'est accessoire.",
       "- echeance : la date limite au format AAAA-MM-JJ si le mail en donne une ou si elle se déduit clairement (« avant vendredi », « d'ici la fin du mois ») ; sinon une chaîne vide. N'invente jamais de date.",
       "- duree : le temps qu'il lui faudra, en minutes (5, 10, 15, 30, 45, 60, 90 ou 120).",
+      "- Qui écrit : la signature en fin de message prime sur le nom de l'expéditeur. Si elle est incomplète (prénom seul, nom seul, initiale), complète-la avec le nom d'affichage ou l'adresse de l'expéditeur quand ils concordent ; sinon garde-la telle quelle. Sans signature, prends le nom de l'expéditeur.",
       "- client : le nom de famille de la personne concernée s'il est clair ; sinon une chaîne vide.",
       "- raison : pourquoi ce mail demande une action, en 8 mots au plus (« Pièce attendue avant le 18 », « Question en attente de réponse »).",
       "",
@@ -1248,11 +1318,11 @@ function vueBrief() {
   const tete = !S.comptes.length
     ? `<div class="card"><h2>Aucune boîte mail connectée</h2><p class="hint">Connecte Outlook ou Gmail dans les réglages. Chaque matin, à la première ouverture, l'appli lit les nouveaux mails et te propose les tâches à en tirer. Rien n'entre dans ta liste sans ton accord.</p><div class="row-btns" style="margin-top:12px"><button class="btn" data-act="go" data-view="reglages">Ouvrir les réglages</button></div></div>`
     : `<div class="card"><div class="row-btns" style="align-items:center"><button class="btn" data-act="analyse" ${S.occupe ? 'disabled' : ''}>${S.occupe === 'mails' ? 'Analyse en cours…' : 'Analyser mes mails'}</button><span class="hint">${S.dernierBrief ? 'Dernière analyse ' + fmtCourt(new Date(S.dernierBrief)) + ' à ' + fmtH(new Date(S.dernierBrief)) + (S.briefMode === 'ia' ? ", triée par l'IA ✨" : ', triée par règles') : 'Jamais analysé'}</span></div>
-       ${S.iaErreur ? `<p class="err" style="margin-top:8px">Assistant IA : ${esc(S.iaErreur)}. Le tri s'est fait par règles.</p>` : ''}
+       ${S.iaErreur ? `<p class="err" style="margin-top:8px">Assistant IA : ${esc(S.iaErreur)}. ${aReprendre().length ? "Ces propositions viennent du tri par règles ; l'IA les reprendra toute seule dès qu'elle répond." : "Le tri s'est fait par règles."}</p>` : ''}
        ${S.comptes.filter((x) => x.erreur).map((x) => `<p class="err" style="margin-top:8px">${esc(x.email)} : reconnexion nécessaire. <button class="btn small secondary" data-act="reco" data-id="${x.id}">Reconnecter</button></p>`).join('')}</div>`;
   const props = S.props.length ? `<div class="card"><h2>${S.props.length} proposition${S.props.length > 1 ? 's' : ''}</h2>${S.props.map((p) => `<div class="prop">
       <button class="ptitle" data-act="editprop" data-id="${p.id}">${esc(p.titre)}</button>
-      <p class="meta">${p.ia ? '✨ ' : ''}${esc(p.raison)} · de ${esc(p.de || '')} · reçu ${fmtCourt(new Date(p.recu))} à ${fmtH(new Date(p.recu))}${p.echeance ? ' · échéance repérée : ' + fmtEch(p.echeance) : ''} · ${esc(p.compte)}${lienSur(p.lien) ? ` · <a href="${esc(lienSur(p.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le mail</a>` : ''}</p>
+      <p class="meta">${p.ia ? '✨ ' : ''}${esc(p.raison)} · de ${esc(p.de || '')} · reçu ${fmtCourt(new Date(p.recu))} à ${fmtH(new Date(p.recu))}${p.echeance ? ' · échéance repérée : ' + fmtEch(p.echeance) : ''}${p.client ? ' · client : ' + esc(p.client) : ''} · ${esc(p.compte)}${lienSur(p.lien) ? ` · <a href="${esc(lienSur(p.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le mail</a>` : ''}</p>
       <div class="row-btns"><button class="btn small" data-act="accept" data-id="${p.id}">Ajouter à mes tâches</button><button class="btn small quiet" data-act="ignore" data-id="${p.id}">Ignorer</button></div></div>`).join('')}
       <div class="row-btns" style="margin-top:8px"><button class="btn small quiet" data-act="ignoreall">Tout ignorer</button></div></div>`
     : (S.comptes.length ? `<div class="card"><p class="empty">Aucune proposition en attente.</p></div>` : '');
@@ -1578,6 +1648,7 @@ async function majAgenda(interactif) {
 /* ---------- Assistant IA (facultatif) ----------
    Appel direct à l'API d'Anthropic avec la clé saisie dans les réglages.
    La consigne et le contrôle de la réponse sont dans la partie logique (consigneMails, lireReponseIA). */
+let IA_ATTENTES = [1500, 4000];
 async function iaAppeler(system, contenu, schema, maxTokens) {
   const f = iaF(), cle = iaCle(), model = iaModele();
   // Une requête par fournisseur. Gemini : la consigne est placée en tête du message, et deux écritures
@@ -1604,11 +1675,14 @@ async function iaAppeler(system, contenu, schema, maxTokens) {
   };
   const detail = (j) => { const brut = (j.error && (j.error.message || j.error)) || j.message || j.detail || ''; return (typeof brut === 'string' ? brut : JSON.stringify(brut)).replace(/\s+/g, ' ').slice(0, 140); };
   let { r, j } = await envoyer(req);
+  // Fournisseur saturé ou en panne passagère : deux nouvelles tentatives, espacées
+  for (const attente of IA_ATTENTES) { if (![500, 502, 503, 504, 529].includes(r.status)) break; await new Promise((ok) => setTimeout(ok, attente)); ({ r, j } = await envoyer(req)); }
   if (f === 'gemini' && r.status === 400 && /responseFormat|unknown name|invalid json payload|cannot find field/i.test(detail(j))) ({ r, j } = await envoyer(gemini(true)));
   if (!r.ok) {
     // Le détail renvoyé par le fournisseur est gardé (court) : il dit par exemple si le forfait n'inclut pas l'API
     const d = detail(j);
     const cleKo = r.status === 401 || (f === 'gemini' && /api key not valid|api_key_invalid/i.test(d));
+    if ([500, 502, 503, 504, 529].includes(r.status)) { const e = new Error("L'IA est saturée pour le moment"); e.passager = true; throw e; }
     const quoi = cleKo ? 'Clé API refusée' : r.status === 404 || (r.status === 400 && /model/i.test(d)) ? 'Modèle introuvable : vérifie son nom' : r.status === 429 ? "Limite d'usage atteinte" : r.status === 402 || /credit|balance|billing|payment|subscription/i.test(d) ? 'Forfait ou crédit insuffisant' : 'IA en erreur (' + r.status + ')';
     throw new Error(d && !cleKo ? quoi + ' — ' + d : quoi);
   }
@@ -1634,7 +1708,7 @@ async function iaTrier(mails, regles, t0) {
   const rep = await iaAppeler(L.consigneMails(c.cats, regles.vip || [], t0), JSON.stringify(L.mailsPourIA(cand)), L.SCHEMA_MAILS, 4000);
   const props = L.lireReponseIA(rep, cand, c.cats, t0).map((p) => ({ m: cand[p.i], r: { titre: p.titre, raison: p.raison, enjeu: p.enjeu, echeance: p.echeance, cat: p.cat, duree: p.duree, client: p.client, ia: true } }));
   // Garde-fou : un mail marqué d'un drapeau est toujours proposé, même si le modèle l'a laissé de côté
-  cand.forEach((m) => { if (m.drapeau && !props.some((x) => x.m === m)) { const r = L.evaluerMail(m, regles, t0); if (r) props.push({ m, r }); } });
+  cand.forEach((m) => { if (m.drapeau && !props.some((x) => x.m === m)) { const r = L.evaluerMail(m, regles, t0); if (r) props.push({ m, r: { ...r, revu: true } }); } });
   return props;
 }
 
@@ -1658,25 +1732,51 @@ async function lireMails(c, depuis, interactif) {
   }
   return out;
 }
-async function analyserMails(interactif) {
+// Nouvelle tentative automatique quand l'IA était saturée : 2 min, 5 min puis 15 min plus tard, tant que l'appli reste ouverte
+let IA_RELANCES = [2 * 6e4, 5 * 6e4, 15 * 6e4];
+let iaRelance = 0, iaTimer = 0;
+const aReprendre = () => (iaCle() ? S.props.filter((p) => !p.ia && !p.revu) : []);
+function programmerRelance() {
+  clearTimeout(iaTimer); iaTimer = 0;
+  if (iaRelance >= IA_RELANCES.length || !aReprendre().length) return;
+  iaTimer = setTimeout(() => { iaTimer = 0; iaRelance++; if (document.hidden || S.occupe) programmerRelance(); else analyserMails(false, true); }, IA_RELANCES[iaRelance]);
+}
+async function analyserMails(interactif, relance) {
   if (!S.comptes.length || S.occupe) return;
+  if (!relance) iaRelance = 0;
   S.occupe = 'mails'; if (S.view === 'brief') render();
   // Depuis la dernière analyse (au plus 7 jours en arrière) ; la première fois, les 2 derniers jours
-  const depuis = new Date(S.dernierBrief ? Math.max(S.dernierBrief - 3600e3, Date.now() - 7 * 864e5) : Date.now() - 2 * 864e5);
+  let depuis = new Date(S.dernierBrief ? Math.max(S.dernierBrief - 3600e3, Date.now() - 7 * 864e5) : Date.now() - 2 * 864e5);
+  // Avec une clé : les propositions faites par règles (IA absente ou saturée ce jour-là) sont représentées à l'IA
+  const anciens = aReprendre(), repris = new Set(anciens.map((p) => p.id));
+  if (anciens.length) depuis = new Date(Math.max(Math.min(+depuis, Math.min(...anciens.map((p) => p.recu)) - 6e4), Date.now() - 7 * 864e5));
   const regles = cfg().regles, t0 = today(); let neuves = 0, echecs = 0, nouveaux = [];
   for (const c of S.comptes) {
-    try { for (const m of await lireMails(c, depuis, interactif)) if (!S.traites.includes(m.id) && !S.props.some((p) => p.id === m.id)) nouveaux.push(m); }
+    try { for (const m of await lireMails(c, depuis, interactif)) if (!S.traites.includes(m.id) && (repris.has(m.id) || !S.props.some((p) => p.id === m.id))) nouveaux.push(m); }
     catch { echecs++; }
   }
   // Avec une clé : tri par l'IA ; sans clé, ou si l'IA échoue : tri par règles
-  let tries = null; S.iaErreur = '';
-  if (iaCle() && nouveaux.length) { try { tries = await iaTrier(nouveaux, regles, t0); S.briefMode = 'ia'; } catch (e) { S.iaErreur = e.message; } }
-  if (!tries) { tries = nouveaux.map((m) => ({ m, r: L.evaluerMail(m, regles, t0) })).filter((x) => x.r); S.briefMode = 'regles'; }
-  for (const { m, r } of tries) { S.props.push({ id: m.id, ...r, de: m.de.nom || m.de.adresse, recu: +m.recu, lien: m.lien, compte: m.compte }); neuves++; }
+  let tries = null, passager = false; S.iaErreur = '';
+  if (iaCle() && nouveaux.length) { try { tries = await iaTrier(nouveaux, regles, t0); S.briefMode = 'ia'; } catch (e) { S.iaErreur = e.message; passager = !!e.passager; } }
+  let ameliorees = 0;
+  if (tries) {
+    // L'IA a répondu : ses propositions remplacent celles faites par règles pour les mêmes mails
+    const relus = new Set(nouveaux.map((m) => m.id)), avant = S.props.length;
+    S.props = S.props.filter((p) => !(repris.has(p.id) && relus.has(p.id)));
+    ameliorees = avant - S.props.length;
+  } else {
+    // L'IA n'a pas répondu : les propositions déjà faites par règles restent telles quelles
+    tries = nouveaux.filter((m) => !repris.has(m.id)).map((m) => ({ m, r: L.evaluerMail(m, regles, t0) })).filter((x) => x.r);
+    if (nouveaux.length || !S.briefMode) S.briefMode = 'regles';
+  }
+  for (const { m, r } of tries) { S.props.push({ id: m.id, ...r, de: m.de.nom || m.de.adresse, recu: +m.recu, lien: m.lien, compte: m.compte }); if (!repris.has(m.id)) neuves++; }
   S.props.sort((a, b) => b.enjeu - a.enjeu || b.recu - a.recu);
   if (echecs < S.comptes.length) S.dernierBrief = Date.now();
   S.occupe = ''; Appareil.save(); render();
-  if (S.iaErreur) toast(S.iaErreur + ' : tri par règles cette fois.');
+  // IA saturée : nouvelle tentative programmée, sans rien demander
+  if (passager) programmerRelance(); else { clearTimeout(iaTimer); iaTimer = 0; }
+  if (S.iaErreur) { if (interactif || !relance) toast(passager ? "L'IA est saturée : tri par règles pour l'instant, nouvel essai automatique dans quelques minutes." : S.iaErreur + ' : tri par règles cette fois.'); }
+  else if (ameliorees && !neuves) toast("L'IA a repris " + ameliorees + ' proposition' + (ameliorees > 1 ? 's' : '') + ' ✨', S.view !== 'brief' ? { label: 'Voir', fn: () => go('brief') } : null);
   else if (interactif || neuves) toast(echecs ? 'Un compte demande une reconnexion.' : neuves ? neuves + ' proposition' + (neuves > 1 ? 's' : '') + ' dans le brief' : 'Aucun nouveau mail à traiter', neuves && S.view !== 'brief' ? { label: 'Voir', fn: () => go('brief') } : null);
 }
 function retirerProp(id) {
@@ -1693,6 +1793,7 @@ function demarrerComptes() {
   const run = async () => {
     if (Date.now() - S.eventsMaj > 15 * 6e4) await majAgenda(false);
     if (dkey(new Date(S.dernierBrief || 0)) !== dkey(new Date())) await analyserMails(false);
+    else if (aReprendre().length && !iaTimer && Date.now() - S.dernierBrief > 15 * 6e4) await analyserMails(false, true);
   };
   run();
 }
@@ -1850,7 +1951,7 @@ async function boot() {
   if (MODE === 'firebase') startFirebase();
   else { S.me = 'local'; S.syncKind = 'local'; showApp(); demarrerComptes(); }
 }
-window.__cadence = { S, L, store, render, plan, cfg, go, analyserMails, majAgenda, Appareil, basculer };
+window.__cadence = { S, L, store, render, plan, cfg, go, analyserMails, majAgenda, Appareil, basculer, delaisIA: (a, r) => { IA_ATTENTES = a; IA_RELANCES = r; } };
 boot();
 })();
 </script>
