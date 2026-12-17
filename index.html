@@ -7,8 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Cadence">
-<meta name="theme-color" content="#eef1f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0b0b0e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" id="theme-color" content="#eef1f7">
+<script>
+/* Apparence choisie sur cet appareil (automatique, clair ou sombre), appliquée avant le premier affichage */
+(function () { try { var m = localStorage.getItem('cadence-theme') || 'auto'; if (m === 'sombre' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('sombre'); document.getElementById('theme-color').content = '#0b0b0e'; } } catch (e) {} })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -41,23 +44,22 @@
   --r: 22px; --tabs-h: 62px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0b0b0e; --surface: #2c2c33; --surface-2: rgba(255, 255, 255, .06); --field: rgba(255, 255, 255, .1); --fg: #f4f4f6; --muted: #a8a8b3; --line: rgba(235, 235, 245, .14);
-    --accent: #f4f4f6; --accent-fg: #121216; --accent-soft: #2a2a31; --link: #d6d6de; --sun: #8e8e99;
-    --good: #34d17f; --good-t: #4fe093; --good-soft: #12301f; --good-solid: #34d17f; --good-solid-fg: #06240f;
-    --q1: #f4f4f6; --q1t: #f4f4f6; --q1-soft: rgba(255, 255, 255, .22); --q2: #c0c0ca; --q2t: #cfcfd8; --q2-soft: rgba(255, 255, 255, .15);
-    --q3: #8e8e99; --q3t: #b0b0bb; --q3-soft: rgba(255, 255, 255, .1); --q4: #5f5f69; --q4t: #9a9aa6; --q4-soft: rgba(255, 255, 255, .06);
-    --p1: #ff6a55; --p2: #5b9dff; --p3: #ffb92e; --p4: #7d7d88;
-    --warn: #ff8a78; --alerte: #ff6a55; --scrim: rgba(0, 0, 0, .6);
-    --metal: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .08)); --graphite: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(206, 206, 216, .9));
-    --relief: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 0 0 1px var(--glass-bord), inset 0 -8px 12px -8px rgba(0, 0, 0, .4), 0 10px 22px -8px rgba(0, 0, 0, .55);
-    --relief-fume: inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -12px 14px -10px rgba(40, 40, 60, .35), 0 12px 24px -8px rgba(0, 0, 0, .6);
-    --shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 32px rgba(0, 0, 0, .35);
-    --glass: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .06)); --glass-fort: rgba(34, 34, 40, .86); --glass-bord: rgba(255, 255, 255, .14);
-    --fond: radial-gradient(70vmax 60vmax at 8% -5%, rgba(58, 74, 110, .55), transparent 62%), radial-gradient(60vmax 55vmax at 105% 12%, rgba(84, 66, 104, .45), transparent 60%), radial-gradient(75vmax 60vmax at 45% 108%, rgba(48, 84, 80, .45), transparent 62%), #0b0b0e;
-    color-scheme: dark;
-  }
+/* Mode sombre : classe posée sur <html> selon le réglage Apparence (automatique, clair ou sombre) */
+:root.sombre {
+  --bg: #0b0b0e; --surface: #2c2c33; --surface-2: rgba(255, 255, 255, .06); --field: rgba(255, 255, 255, .1); --fg: #f4f4f6; --muted: #a8a8b3; --line: rgba(235, 235, 245, .14);
+  --accent: #f4f4f6; --accent-fg: #121216; --accent-soft: #2a2a31; --link: #d6d6de; --sun: #8e8e99;
+  --good: #34d17f; --good-t: #4fe093; --good-soft: #12301f; --good-solid: #34d17f; --good-solid-fg: #06240f;
+  --q1: #f4f4f6; --q1t: #f4f4f6; --q1-soft: rgba(255, 255, 255, .22); --q2: #c0c0ca; --q2t: #cfcfd8; --q2-soft: rgba(255, 255, 255, .15);
+  --q3: #8e8e99; --q3t: #b0b0bb; --q3-soft: rgba(255, 255, 255, .1); --q4: #5f5f69; --q4t: #9a9aa6; --q4-soft: rgba(255, 255, 255, .06);
+  --p1: #ff6a55; --p2: #5b9dff; --p3: #ffb92e; --p4: #7d7d88;
+  --warn: #ff8a78; --alerte: #ff6a55; --scrim: rgba(0, 0, 0, .6);
+  --metal: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .08)); --graphite: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(206, 206, 216, .9));
+  --relief: inset 0 1px 1px rgba(255, 255, 255, .28), inset 0 0 0 1px var(--glass-bord), inset 0 -8px 12px -8px rgba(0, 0, 0, .4), 0 10px 22px -8px rgba(0, 0, 0, .55);
+  --relief-fume: inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -12px 14px -10px rgba(40, 40, 60, .35), 0 12px 24px -8px rgba(0, 0, 0, .6);
+  --shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 12px 32px rgba(0, 0, 0, .35);
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .06)); --glass-fort: rgba(34, 34, 40, .86); --glass-bord: rgba(255, 255, 255, .14);
+  --fond: radial-gradient(70vmax 60vmax at 8% -5%, rgba(58, 74, 110, .55), transparent 62%), radial-gradient(60vmax 55vmax at 105% 12%, rgba(84, 66, 104, .45), transparent 60%), radial-gradient(75vmax 60vmax at 45% 108%, rgba(48, 84, 80, .45), transparent 62%), #0b0b0e;
+  color-scheme: dark;
 }
 [data-q="q1"] { --c: var(--q1); --ct: var(--q1t); --cs: var(--q1-soft); --cb: var(--p1); }
 [data-q="q2"] { --c: var(--q2); --ct: var(--q2t); --cs: var(--q2-soft); --cb: var(--p2); }
@@ -292,17 +294,22 @@ details.done-list summary { cursor: pointer; color: var(--muted); padding: 10px 
 /* ---------- Formulaires et feuille ---------- */
 .field { display: block; margin-bottom: 12px; }
 .field > span { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
-.field input, .field select, .field textarea { width: 100%; min-height: 46px; border-radius: 12px; border: 0; background: var(--field); padding: 8px 14px; }
+.field input, .field select, .field textarea { display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 46px; border-radius: 12px; border: 0; background: var(--field); padding: 8px 14px; }
 .field textarea { min-height: 74px; resize: vertical; }
+/* Heure et date : sans l'habillage du système, pour qu'ils prennent la largeur de leur colonne (iPhone) */
+.field input[type="time"], .field input[type="date"] { -webkit-appearance: none; appearance: none; line-height: 30px; text-align: left; }
+.field input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.field input[type="range"] { padding: 0; margin: 0; min-height: 34px; background: none; accent-color: var(--fg); }
 /* Clé API : masquée à l'écran, sans être un champ « mot de passe » que le navigateur voudrait remplir ou enregistrer */
 .field input.secret { -webkit-text-security: disc; font-family: ui-monospace, monospace; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.grid2 > * { min-width: 0; }
 .seg { display: flex; gap: 2px; padding: 3px; background: var(--field); border-radius: 12px; }
 .seg button { flex: 1; height: 38px; border: 0; background: transparent; border-radius: 9px; color: var(--muted); transition: background-color .18s; }
 
 .seg button[aria-pressed="true"] { background: var(--metal); color: var(--fg); font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 1px 3px rgba(18, 18, 22, .14); }
-.days { display: flex; gap: 6px; }
-.days button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--field); font-weight: 500; color: var(--muted); }
+.days { display: flex; gap: 6px; max-width: 340px; }
+.days button { flex: 1 1 0; min-width: 0; max-width: 44px; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 0; background: var(--field); font-weight: 500; color: var(--muted); }
 .days button[aria-pressed="true"] { background: var(--metal); font-weight: 700; box-shadow: inset 0 0 0 2px var(--fg), var(--relief); }
 .scrim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); display: flex; align-items: flex-end; justify-content: center; padding: 0 8px max(8px, calc(env(safe-area-inset-bottom) - 12px)); }
 .sheet { background: var(--glass-fort); -webkit-backdrop-filter: blur(30px) saturate(190%); backdrop-filter: blur(30px) saturate(190%); border: 1px solid var(--glass-bord); width: 100%; max-width: 560px; max-height: 90dvh; overflow-y: auto; border-radius: 32px; padding: 20px 18px 20px; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), 0 2px 8px rgba(18, 18, 22, .1), 0 30px 70px -10px rgba(18, 18, 22, .45); animation: monte .32s var(--ease); }
@@ -348,15 +355,13 @@ details.done-list summary { cursor: pointer; color: var(--muted); padding: 10px 
 .tabs::before, .toast::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; background: linear-gradient(135deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, .25) 35%, rgba(255, 255, 255, .08) 60%, rgba(255, 255, 255, .7)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
 /* ---------- Verre en mode sombre, et repli sans transparence ---------- */
-@media (prefers-color-scheme: dark) {
-  .top { background: linear-gradient(180deg, rgba(20, 20, 26, .6), rgba(20, 20, 26, .35)); box-shadow: none; }
-  .tabs { background: linear-gradient(180deg, rgba(60, 60, 72, .5), rgba(30, 30, 38, .55)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .22), 0 20px 40px -12px rgba(0, 0, 0, .7); }
-  .toast { background: linear-gradient(180deg, rgba(70, 70, 82, .78), rgba(40, 40, 48, .78)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .25), 0 22px 44px -12px rgba(0, 0, 0, .7); }
-  .composer input { background: rgba(255, 255, 255, .08); }
-  .mtile[aria-pressed="true"], .cell.over { background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .12)); }
-  .mico, .seg button[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px var(--glass-bord); }
-  .ruban .bl { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
-}
+.sombre .top { background: linear-gradient(180deg, rgba(20, 20, 26, .6), rgba(20, 20, 26, .35)); box-shadow: none; }
+.sombre .tabs { background: linear-gradient(180deg, rgba(60, 60, 72, .5), rgba(30, 30, 38, .55)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .22), 0 20px 40px -12px rgba(0, 0, 0, .7); }
+.sombre .toast { background: linear-gradient(180deg, rgba(70, 70, 82, .78), rgba(40, 40, 48, .78)); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .25), 0 22px 44px -12px rgba(0, 0, 0, .7); }
+.sombre .composer input { background: rgba(255, 255, 255, .08); }
+.sombre .mtile[aria-pressed="true"], .sombre .cell.over { background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .12)); }
+.sombre .mico, .sombre .seg button[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px var(--glass-bord); }
+.sombre .ruban .bl { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 @media (prefers-reduced-transparency: reduce) {
   :root { --glass: var(--surface); --glass-fort: var(--surface); --flou: none; }
   body { background: var(--bg); }
@@ -417,7 +422,7 @@ const FIREBASE_CONFIG = {
   appId: "1:579428854879:web:70b036c8c217af144d7fea"
 };
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const FB_VER = '10.12.2';
 
 /* ============================================================
@@ -1019,6 +1024,15 @@ const { pad, dkey, fromKey, addDays, daysBetween } = L;
 const mem = {};
 const lsGet = (k) => { try { const v = localStorage.getItem(k); return v == null ? (mem[k] ?? null) : v; } catch { return mem[k] ?? null; } };
 const lsSet = (k, v) => { mem[k] = v; try { localStorage.setItem(k, v); } catch {} };
+/* Apparence : automatique (suit l'appareil), claire ou sombre. Réglage propre à chaque appareil. */
+const SOMBRE = matchMedia('(prefers-color-scheme: dark)');
+const theme = () => { const m = lsGet('cadence-theme'); return m === 'clair' || m === 'sombre' ? m : 'auto'; };
+function appliquerTheme() {
+  const m = theme(), sombre = m === 'sombre' || (m === 'auto' && SOMBRE.matches);
+  document.documentElement.classList.toggle('sombre', sombre);
+  const meta = document.getElementById('theme-color'); if (meta) meta.content = sombre ? '#0b0b0e' : '#eef1f7';
+}
+SOMBRE.addEventListener('change', appliquerTheme); appliquerTheme();
 
 const S = {
   tasks: new Map(), config: {}, traites: [], me: null, syncKind: 'local',
@@ -1518,6 +1532,10 @@ function vueReglages() {
   const c = cfg(), h = c.heures, J = ['D', 'L', 'M', 'M', 'J', 'V', 'S'], NJ = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   const redirect = location.origin + location.pathname;
   return `<div class="narrow">
+  <section class="card"><h2>Apparence</h2>
+    <div class="seg" role="group" aria-label="Apparence">${[['auto', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, n]) => `<button data-act="theme" data-v="${v}" aria-pressed="${theme() === v}">${n}</button>`).join('')}</div>
+    <p class="hint" style="margin-top:8px">Automatique suit le mode clair ou sombre de l'appareil. Ce choix est propre à chaque appareil.</p></section>
+
   <section class="card"><h2>Horaires de travail</h2>
     <div class="grid2"><label class="field"><span>Début</span><input type="time" data-h="debut" value="${h.debut}"></label><label class="field"><span>Fin</span><input type="time" data-h="fin" value="${h.fin}"></label>
     <label class="field"><span>Début de pause</span><input type="time" data-h="pauseDebut" value="${h.pauseDebut}"></label><label class="field"><span>Fin de pause</span><input type="time" data-h="pauseFin" value="${h.pauseFin}"></label></div>
@@ -2022,6 +2040,7 @@ $('#view').addEventListener('click', (e) => {
   else if (act === 'ignore') retirerProp(id);
   else if (act === 'ignoreall') { const ids = S.props.map((p) => p.id); S.props = []; Appareil.save(); store.saveTraites([...S.traites, ...ids].slice(-800)); render(); }
   else if (act === 'editprop') { const p = S.props.find((x) => x.id === id); if (p) openTask({ titre: p.titre, cat: p.cat, enjeu: p.enjeu, echeance: p.echeance, duree: p.duree, client: p.client || '', mail: { de: p.de, lien: p.lien } }, { prop: p }); }
+  else if (act === 'theme') { lsSet('cadence-theme', b.dataset.v); appliquerTheme(); render(); }
   else if (act === 'jour') { const d = +b.dataset.d, h = cfg().heures, jours = h.jours.includes(d) ? h.jours.filter((x) => x !== d) : [...h.jours, d]; saveCfg({ heures: { ...h, jours } }); }
   else if (act === 'enjeucat') saveCfg({ enjeux: { ...(S.config.enjeux || {}), [b.dataset.cat]: +b.dataset.v } });
   else if (act === 'co-ms') msConnect();
