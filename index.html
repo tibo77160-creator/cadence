@@ -323,7 +323,7 @@ const FIREBASE_CONFIG = {
   appId: "1:579428854879:web:70b036c8c217af144d7fea"
 };
 
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.2.3';
 const FB_VER = '10.12.2';
 
 /* ============================================================
@@ -728,7 +728,18 @@ const L = (() => {
     }
     return { prenom, nom, seul, civ };
   }
-  function evaluerMail(m, regles, today) {
+  /* Délais de traitement quand le mail ne donne pas de date limite : une demande urgente est à traiter
+     au plus tard le prochain jour travaillé ; une demande de rendez-vous reçoit une réponse sous 72 heures. */
+  function jourTravaille(d, jours) { const j = jours && jours.length ? jours : [1, 2, 3, 4, 5]; let x = d; for (let k = 0; k < 7 && !j.includes(x.getDay()); k++) x = addDays(x, 1); return x; }
+  const delaiUrgent = (today, jours) => dkey(jourTravaille(addDays(today, 1), jours));
+  const delaiRdv = (today, jours) => dkey(jourTravaille(addDays(today, 3), jours));
+  function delaiMail(m, today, jours) {
+    const texte = norm((m.sujet || '') + ' ' + (m.apercu || ''));
+    if (URGENT.test(texte)) return { type: 'urgent', date: delaiUrgent(today, jours) };
+    if (DEMANDE_RDV.test(texte)) return { type: 'rdv', date: delaiRdv(today, jours) };
+    return null;
+  }
+  function evaluerMail(m, regles, today, jours) {
     const adr = norm(m.de && m.de.adresse), nom = (m.de && (m.de.nom || m.de.adresse)) || 'expéditeur inconnu';
     const texte = norm((m.sujet || '') + ' ' + (m.apercu || ''));
     const dans = (liste) => (liste || []).map(norm).filter(Boolean).find((x) => adr.includes(x) || norm(nom).includes(x));
@@ -748,8 +759,11 @@ const L = (() => {
     let echeance = null;
     const mm = /(?:avant|pour|d'ici|au plus tard|date limite\s*:?|echeance\s*:?)\s+(?:le\s+)?[^.;!?\n]{0,30}/.exec(texte);
     if (mm) { const d = trouverDate(mm[0], today); if (d && d.date >= today) echeance = dkey(d.date); }
-    // Une demande urgente sans date : à traiter le jour même
-    if (urgent && !echeance) { echeance = dkey(today); enjeu = 3; }
+    // Sans date limite dans le mail : demande urgente à traiter au plus tard le prochain jour travaillé,
+    // demande de rendez-vous sous 72 heures (la date du rendez-vous souhaité n'est pas l'échéance de la réponse)
+    const delai = delaiMail(m, today, jours);
+    if (delai && delai.type === 'urgent') { enjeu = 3; if (!echeance) echeance = delai.date; }
+    else if (delai && (!echeance || echeance > delai.date)) echeance = delai.date;
     // Signature « NOM Prénom » en fin de message : c'est la personne concernée
     const sig = signataire(m.apercu, m.de);
     let qui = nom;
@@ -788,7 +802,7 @@ const L = (() => {
       }
     }
   };
-  function consigneMails(cats, vip, today) {
+  function consigneMails(cats, vip, today, jours) {
     const jour = today.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     return [
       "Tu tries la boîte de réception d'un conseiller en gestion de patrimoine. Ton rôle : repérer, parmi des mails récents, ceux qui lui demandent de FAIRE quelque chose, et formuler chaque action comme une tâche courte.",
@@ -803,11 +817,12 @@ const L = (() => {
       (vip.length ? "Expéditeurs prioritaires (toujours retenus, enjeu 3) : " + vip.join(', ') + "." : ""),
       "",
       "Pour chaque mail retenu :",
+      "- Rédige le titre et la raison en français correct, avec tous les accents (é, è, ê, à, ç, ô…).",
       "- titre : l'action concrète, à l'infinitif, avec le nom de la personne (« Envoyer le justificatif de domicile à Me Dubois », « Rappeler Mme Leroy pour fixer le rendez-vous »). 80 caractères au plus. Pas de « Répondre au mail de… » si une action plus précise se déduit du message.",
       "- Confidentialité : le titre et la raison ne contiennent NI montant, NI numéro de contrat ou de compte, NI détail patrimonial, fiscal, familial ou de santé. Seulement l'action et un nom.",
       "- categorie : l'un de ces identifiants exactement : " + cats.map((c) => c.id + " (" + c.nom + ")").join(', ') + ".",
-      "- enjeu : 3 si un client, un dossier réglementaire ou une échéance ferme est en jeu ; 2 pour une demande courante ; 1 si c'est accessoire.",
-      "- echeance : la date limite au format AAAA-MM-JJ si le mail en donne une ou si elle se déduit clairement (« avant vendredi », « d'ici la fin du mois ») ; sinon une chaîne vide. N'invente jamais de date.",
+      "- enjeu : 3 si un client, un dossier réglementaire, une échéance ferme ou une demande urgente est en jeu ; 2 pour une demande courante ; 1 si c'est accessoire.",
+      "- echeance : la date limite pour FAIRE l'action, au format AAAA-MM-JJ. Ce n'est jamais la date de l'événement dont parle le mail. Si le mail fixe une date limite, ou si elle se déduit clairement (« avant vendredi », « d'ici la fin du mois »), prends-la. Sinon : pour une demande urgente ou pressante (« urgent », « au plus vite », « dès que possible », besoin immédiat), mets " + delaiUrgent(today, jours) + " (prochain jour travaillé) ; pour une demande de rendez-vous ou d'échange, quelle que soit la période souhaitée pour le rendez-vous, mets " + delaiRdv(today, jours) + " (réponse sous 72 heures) ; dans tous les autres cas, une chaîne vide. N'invente aucune autre date.",
       "- duree : le temps qu'il lui faudra, en minutes (5, 10, 15, 30, 45, 60, 90 ou 120).",
       "- Qui écrit : la signature en fin de message prime sur le nom de l'expéditeur. Si elle est incomplète (prénom seul, nom seul, initiale), complète-la avec le nom d'affichage ou l'adresse de l'expéditeur quand ils concordent ; sinon garde-la telle quelle. Sans signature, prends le nom de l'expéditeur.",
       "- client : le nom de famille de la personne concernée s'il est clair ; sinon une chaîne vide.",
@@ -821,7 +836,7 @@ const L = (() => {
     return mails.map((m, i) => ({ i, expediteur: (m.de && m.de.nom) || '', adresse: (m.de && m.de.adresse) || '', objet: String(m.sujet || '').slice(0, 200), debut: String(m.apercu || '').slice(0, 300), recu: m.recu instanceof Date ? m.recu.toISOString().slice(0, 16) : '', lu: m.nonLu === false, drapeau: !!m.drapeau }));
   }
   // Contrôle de la réponse du modèle : on ne garde que ce qui est cohérent, le reste est corrigé ou écarté.
-  function lireReponseIA(rep, mails, cats, today) {
+  function lireReponseIA(rep, mails, cats, today, jours) {
     const out = [], vus = new Set(), ids = cats.map((c) => c.id), durees = [5, 10, 15, 30, 45, 60, 90, 120];
     const liste = rep && Array.isArray(rep.propositions) ? rep.propositions : [];
     for (const p of liste) {
@@ -831,10 +846,15 @@ const L = (() => {
       vus.add(p.i);
       let ech = /^\d{4}-\d{2}-\d{2}$/.test(p.echeance || '') ? p.echeance : null;
       if (ech) { const d = fromKey(ech); if (isNaN(d) || dkey(d) !== ech || d < today || daysBetween(today, d) > 400) ech = null; }
+      // Mêmes délais que le tri par règles : urgence au plus tard le prochain jour travaillé, rendez-vous sous 72 heures
+      let enjeu = [1, 2, 3].includes(p.enjeu) ? p.enjeu : 2;
+      const delai = delaiMail(mails[p.i], today, jours);
+      if (delai && delai.type === 'urgent') { enjeu = 3; if (!ech) ech = delai.date; }
+      else if (delai && (!ech || ech > delai.date)) ech = delai.date;
       const cat = ids.find((x) => x === String(p.categorie || '').toLowerCase().trim()) || 'suivi';
       const duree = durees.reduce((a, b) => Math.abs(b - p.duree) < Math.abs(a - p.duree) ? b : a, 15);
       out.push({
-        i: p.i, titre: titre.charAt(0).toUpperCase() + titre.slice(1), cat, enjeu: [1, 2, 3].includes(p.enjeu) ? p.enjeu : 2, echeance: ech,
+        i: p.i, titre: titre.charAt(0).toUpperCase() + titre.slice(1), cat, enjeu, echeance: ech,
         duree: Number.isFinite(p.duree) ? duree : 15, client: String(p.client || '').trim().slice(0, 40),
         raison: (String(p.raison || '').replace(/\s+/g, ' ').trim().slice(0, 80)) || 'Action repérée par l\'IA'
       });
@@ -1322,7 +1342,7 @@ function vueBrief() {
        ${S.comptes.filter((x) => x.erreur).map((x) => `<p class="err" style="margin-top:8px">${esc(x.email)} : reconnexion nécessaire. <button class="btn small secondary" data-act="reco" data-id="${x.id}">Reconnecter</button></p>`).join('')}</div>`;
   const props = S.props.length ? `<div class="card"><h2>${S.props.length} proposition${S.props.length > 1 ? 's' : ''}</h2>${S.props.map((p) => `<div class="prop">
       <button class="ptitle" data-act="editprop" data-id="${p.id}">${esc(p.titre)}</button>
-      <p class="meta">${p.ia ? '✨ ' : ''}${esc(p.raison)} · de ${esc(p.de || '')} · reçu ${fmtCourt(new Date(p.recu))} à ${fmtH(new Date(p.recu))}${p.echeance ? ' · échéance repérée : ' + fmtEch(p.echeance) : ''}${p.client ? ' · client : ' + esc(p.client) : ''} · ${esc(p.compte)}${lienSur(p.lien) ? ` · <a href="${esc(lienSur(p.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le mail</a>` : ''}</p>
+      <p class="meta">${p.ia ? '✨ ' : ''}${esc(p.raison)} · de ${esc(p.de || '')} · reçu ${fmtCourt(new Date(p.recu))} à ${fmtH(new Date(p.recu))}${p.echeance ? ' · à traiter avant : ' + fmtEch(p.echeance) : ''}${p.client ? ' · client : ' + esc(p.client) : ''} · ${esc(p.compte)}${lienSur(p.lien) ? ` · <a href="${esc(lienSur(p.lien))}" target="_blank" rel="noopener noreferrer">Ouvrir le mail</a>` : ''}</p>
       <div class="row-btns"><button class="btn small" data-act="accept" data-id="${p.id}">Ajouter à mes tâches</button><button class="btn small quiet" data-act="ignore" data-id="${p.id}">Ignorer</button></div></div>`).join('')}
       <div class="row-btns" style="margin-top:8px"><button class="btn small quiet" data-act="ignoreall">Tout ignorer</button></div></div>`
     : (S.comptes.length ? `<div class="card"><p class="empty">Aucune proposition en attente.</p></div>` : '');
@@ -1705,10 +1725,10 @@ async function iaAppeler(system, contenu, schema, maxTokens) {
 async function iaTrier(mails, regles, t0) {
   const c = cfg(), cand = mails.filter((m) => !L.mailAutomatique(m, regles)).sort((a, b) => b.recu - a.recu).slice(0, 40);
   if (!cand.length) return [];
-  const rep = await iaAppeler(L.consigneMails(c.cats, regles.vip || [], t0), JSON.stringify(L.mailsPourIA(cand)), L.SCHEMA_MAILS, 4000);
-  const props = L.lireReponseIA(rep, cand, c.cats, t0).map((p) => ({ m: cand[p.i], r: { titre: p.titre, raison: p.raison, enjeu: p.enjeu, echeance: p.echeance, cat: p.cat, duree: p.duree, client: p.client, ia: true } }));
+  const rep = await iaAppeler(L.consigneMails(c.cats, regles.vip || [], t0, c.heures.jours), JSON.stringify(L.mailsPourIA(cand)), L.SCHEMA_MAILS, 4000);
+  const props = L.lireReponseIA(rep, cand, c.cats, t0, c.heures.jours).map((p) => ({ m: cand[p.i], r: { titre: p.titre, raison: p.raison, enjeu: p.enjeu, echeance: p.echeance, cat: p.cat, duree: p.duree, client: p.client, ia: true } }));
   // Garde-fou : un mail marqué d'un drapeau est toujours proposé, même si le modèle l'a laissé de côté
-  cand.forEach((m) => { if (m.drapeau && !props.some((x) => x.m === m)) { const r = L.evaluerMail(m, regles, t0); if (r) props.push({ m, r: { ...r, revu: true } }); } });
+  cand.forEach((m) => { if (m.drapeau && !props.some((x) => x.m === m)) { const r = L.evaluerMail(m, regles, t0, c.heures.jours); if (r) props.push({ m, r: { ...r, revu: true } }); } });
   return props;
 }
 
@@ -1766,7 +1786,7 @@ async function analyserMails(interactif, relance) {
     ameliorees = avant - S.props.length;
   } else {
     // L'IA n'a pas répondu : les propositions déjà faites par règles restent telles quelles
-    tries = nouveaux.filter((m) => !repris.has(m.id)).map((m) => ({ m, r: L.evaluerMail(m, regles, t0) })).filter((x) => x.r);
+    tries = nouveaux.filter((m) => !repris.has(m.id)).map((m) => ({ m, r: L.evaluerMail(m, regles, t0, cfg().heures.jours) })).filter((x) => x.r);
     if (nouveaux.length || !S.briefMode) S.briefMode = 'regles';
   }
   for (const { m, r } of tries) { S.props.push({ id: m.id, ...r, de: m.de.nom || m.de.adresse, recu: +m.recu, lien: m.lien, compte: m.compte }); if (!repris.has(m.id)) neuves++; }
