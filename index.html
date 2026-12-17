@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cadence">
 <meta name="theme-color" id="theme-color" content="#eef1f7">
 <script>
@@ -87,6 +87,10 @@ h1, h2, h3, p { margin: 0; }
 .sync { font-size: .78rem; color: var(--muted); background: var(--field); border-radius: 99px; padding: 3px 10px; white-space: nowrap; }
 .sync.bad { color: var(--warn); }
 main { padding: 14px 16px 24px; max-width: 1180px; }
+
+/* iPhone, appli installée sur l'écran d'accueil : la page monte jusqu'en haut de l'écran, sous l'heure et la batterie
+   (réglage black-translucent), sans voile : choix de Thibault. La barre du haut réserve la hauteur de cette zone
+   (env(safe-area-inset-top)). iOS y écrit toujours en blanc : en apparence claire, l'heure est donc peu lisible. */
 
 /* ---------- Saisie rapide ---------- */
 .composer { display: flex; gap: 8px; align-items: stretch; }
@@ -422,7 +426,7 @@ const FIREBASE_CONFIG = {
   appId: "1:579428854879:web:70b036c8c217af144d7fea"
 };
 
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 const FB_VER = '10.12.2';
 
 /* ============================================================
