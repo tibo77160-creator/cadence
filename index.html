@@ -222,6 +222,8 @@ details.done-list summary { cursor: pointer; color: var(--muted); padding: 10px 
 .field > span { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
 .field input, .field select, .field textarea { width: 100%; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); padding: 8px 12px; }
 .field textarea { min-height: 74px; resize: vertical; }
+/* Clé API : masquée à l'écran, sans être un champ « mot de passe » que le navigateur voudrait remplir ou enregistrer */
+.field input.secret { -webkit-text-security: disc; font-family: ui-monospace, monospace; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .seg { display: flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { flex: 1; height: 42px; border: 0; background: var(--surface); border-left: 1px solid var(--line); }
@@ -321,7 +323,7 @@ const FIREBASE_CONFIG = {
   appId: "1:579428854879:web:70b036c8c217af144d7fea"
 };
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 const FB_VER = '10.12.2';
 
 /* ============================================================
@@ -801,14 +803,15 @@ const S = {
   // Propre à l'appareil, jamais envoyé dans le cloud : comptes mail/agenda, rendez-vous, propositions du brief
   comptes: [], events: [], cals: [], props: [], dernierBrief: 0, eventsMaj: 0, occupe: '', focus: null,
   // Assistant IA : la clé ne quitte jamais l'appareil (ni Firebase, ni GitHub)
-  ia: { fournisseur: 'mistral', cles: {}, modeles: {} }, briefMode: '', iaErreur: ''
+  ia: { fournisseur: 'gemini', cles: {}, modeles: {} }, briefMode: '', iaErreur: ''
 };
 // Fournisseurs d'IA possibles. Un seul est actif à la fois ; chacun garde sa clé et son modèle.
 const IA = {
-  mistral: { nom: 'Mistral', modele: 'mistral-small-latest', ou: 'console.mistral.ai › Clés API' },
-  anthropic: { nom: 'Anthropic (Claude)', modele: 'claude-haiku-5-5', ou: 'console.anthropic.com › API keys' }
+  gemini: { nom: 'Google Gemini', modele: 'gemini-3.5-flash-lite', ou: 'aistudio.google.com › Get API key', note: 'quota gratuit' },
+  mistral: { nom: 'Mistral', modele: 'mistral-small-latest', ou: 'console.mistral.ai › Clés API', note: 'payant à l\'usage' },
+  anthropic: { nom: 'Anthropic (Claude)', modele: 'claude-haiku-5-5', ou: 'console.anthropic.com › API keys', note: 'payant à l\'usage' }
 };
-const iaF = () => IA[S.ia.fournisseur] ? S.ia.fournisseur : 'mistral';
+const iaF = () => IA[S.ia.fournisseur] ? S.ia.fournisseur : 'gemini';
 const iaCle = () => (S.ia.cles[iaF()] || '').trim();
 const iaModele = () => (S.ia.modeles[iaF()] || '').trim() || IA[iaF()].modele;
 // Un lien venu d'un mail n'est suivi que s'il est en https
@@ -866,7 +869,7 @@ const Appareil = {
       const j = JSON.parse(lsGet(this.key) || '{}');
       S.comptes = j.comptes || []; S.props = j.props || []; S.cals = j.cals || [];
       S.dernierBrief = j.dernierBrief || 0; S.eventsMaj = j.eventsMaj || 0; S.focus = j.focus || null;
-      const ia = j.ia || {}; S.ia = { fournisseur: ia.fournisseur || 'mistral', cles: { ...(ia.cles || {}) }, modeles: { ...(ia.modeles || {}) } }; S.briefMode = j.briefMode || '';
+      const ia = j.ia || {}; S.ia = { fournisseur: ia.fournisseur || 'gemini', cles: { ...(ia.cles || {}) }, modeles: { ...(ia.modeles || {}) } }; S.briefMode = j.briefMode || '';
       S.events = (j.events || []).map((e) => ({ ...e, debut: new Date(e.debut), fin: new Date(e.fin) }));
     } catch {}
   },
@@ -1289,8 +1292,8 @@ function vueReglages() {
 
   <section class="card"><h2>Assistant IA <span class="hint" style="font-weight:400">(facultatif)</span></h2>
     <p class="hint" style="margin-bottom:12px">${iaCle() ? 'Activé sur cet appareil ✨ avec ' + IA[iaF()].nom + '.' : 'Désactivé : le brief trie par règles.'} Avec une clé API, l'IA lit l'expéditeur, l'objet et le début de chaque nouveau mail, garde ceux qui demandent une action et rédige la tâche, sans montant ni détail patrimonial dans le titre.</p>
-    <label class="field"><span>Fournisseur</span><select data-ia="fournisseur">${Object.entries(IA).map(([k, v]) => `<option value="${k}" ${k === iaF() ? 'selected' : ''}>${v.nom}${(S.ia.cles[k] || '').trim() ? ' (clé enregistrée)' : ''}</option>`).join('')}</select></label>
-    <label class="field"><span>Clé API ${IA[iaF()].nom} (à créer sur ${IA[iaF()].ou})</span><input type="password" data-ia="cle" value="${esc(S.ia.cles[iaF()] || '')}" placeholder="Colle ta clé ici" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="field"><span>Fournisseur</span><select data-ia="fournisseur">${Object.entries(IA).map(([k, v]) => `<option value="${k}" ${k === iaF() ? 'selected' : ''}>${v.nom} · ${v.note}${(S.ia.cles[k] || '').trim() ? ' · clé enregistrée' : ''}</option>`).join('')}</select></label>
+    <label class="field"><span>Clé API ${IA[iaF()].nom} (à créer sur ${IA[iaF()].ou})</span><input type="text" class="secret" data-ia="cle" name="cadence-cle-api" value="${esc(S.ia.cles[iaF()] || '')}" placeholder="Colle ta clé ici" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other"></label>
     <label class="field"><span>Modèle</span><input type="text" data-ia="modele" value="${esc(S.ia.modeles[iaF()] || '')}" placeholder="${IA[iaF()].modele}" autocapitalize="off" spellcheck="false"></label>
     <div class="row-btns"><button class="btn secondary" data-act="ia-test" ${iaCle() ? '' : 'disabled'}>Tester la clé</button>${iaCle() ? '<button class="btn quiet" data-act="ia-retirer">Retirer la clé</button>' : ''}</div>
     <p class="hint" style="margin-top:10px">La clé reste sur cet appareil : elle n'est ni synchronisée ni publiée. Les extraits de mails transitent par l'API de ${IA[iaF()].nom} : vérifie dans ton compte que tes données ne servent pas à l'entraînement, et fixe un plafond de dépense si l'offre est payante.</p></section>
@@ -1577,33 +1580,51 @@ async function majAgenda(interactif) {
    La consigne et le contrôle de la réponse sont dans la partie logique (consigneMails, lireReponseIA). */
 async function iaAppeler(system, contenu, schema, maxTokens) {
   const f = iaF(), cle = iaCle(), model = iaModele();
-  const req = f === 'mistral'
+  // Une requête par fournisseur. Gemini : la consigne est placée en tête du message, et deux écritures
+  // du format imposé existent (la récente d'abord, l'ancienne en repli si l'API ne reconnaît pas la première).
+  const gemini = (ancien) => ({
+    url: 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': cle },
+    body: { contents: [{ role: 'user', parts: [{ text: system + '\n\n---\n\n' + contenu }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: Math.max(maxTokens, 2000), ...(ancien ? { responseMimeType: 'application/json', responseJsonSchema: schema } : { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } } }) } }
+  });
+  const req = f === 'gemini' ? gemini(false)
+    : f === 'mistral'
     ? { url: 'https://api.mistral.ai/v1/chat/completions',
         headers: { 'content-type': 'application/json', accept: 'application/json', authorization: 'Bearer ' + cle },
         body: { model, max_tokens: maxTokens, temperature: 0, messages: [{ role: 'system', content: system }, { role: 'user', content: contenu }], response_format: { type: 'json_schema', json_schema: { name: 'reponse', strict: true, schema } } } }
     : { url: 'https://api.anthropic.com/v1/messages',
         headers: { 'content-type': 'application/json', 'x-api-key': cle, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
         body: { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: contenu }], output_config: { format: { type: 'json_schema', schema } } } };
-  let r;
-  try { r = await fetch(req.url, { method: 'POST', headers: req.headers, body: JSON.stringify(req.body) }); }
-  catch { throw new Error('IA injoignable (connexion ?)'); }
-  const j = await r.json().catch(() => ({}));
+  const envoyer = async (q) => {
+    let r;
+    try { r = await fetch(q.url, { method: 'POST', headers: q.headers, body: JSON.stringify(q.body) }); }
+    catch { throw new Error('IA injoignable (connexion ?)'); }
+    return { r, j: await r.json().catch(() => ({})) };
+  };
+  const detail = (j) => { const brut = (j.error && (j.error.message || j.error)) || j.message || j.detail || ''; return (typeof brut === 'string' ? brut : JSON.stringify(brut)).replace(/\s+/g, ' ').slice(0, 140); };
+  let { r, j } = await envoyer(req);
+  if (f === 'gemini' && r.status === 400 && /responseFormat|unknown name|invalid json payload|cannot find field/i.test(detail(j))) ({ r, j } = await envoyer(gemini(true)));
   if (!r.ok) {
     // Le détail renvoyé par le fournisseur est gardé (court) : il dit par exemple si le forfait n'inclut pas l'API
-    const brut = (j.error && (j.error.message || j.error)) || j.message || j.detail || '';
-    const d = (typeof brut === 'string' ? brut : JSON.stringify(brut)).replace(/\s+/g, ' ').slice(0, 140);
-    const quoi = r.status === 401 ? 'Clé API refusée' : r.status === 404 || /model/i.test(d) && r.status === 400 ? 'Modèle introuvable : vérifie son nom' : r.status === 429 ? "Limite d'usage atteinte" : r.status === 402 || /credit|balance|billing|payment|subscription/i.test(d) ? 'Forfait ou crédit insuffisant' : 'IA en erreur (' + r.status + ')';
-    throw new Error(d && r.status !== 401 ? quoi + ' — ' + d : quoi);
+    const d = detail(j);
+    const cleKo = r.status === 401 || (f === 'gemini' && /api key not valid|api_key_invalid/i.test(d));
+    const quoi = cleKo ? 'Clé API refusée' : r.status === 404 || (r.status === 400 && /model/i.test(d)) ? 'Modèle introuvable : vérifie son nom' : r.status === 429 ? "Limite d'usage atteinte" : r.status === 402 || /credit|balance|billing|payment|subscription/i.test(d) ? 'Forfait ou crédit insuffisant' : 'IA en erreur (' + r.status + ')';
+    throw new Error(d && !cleKo ? quoi + ' — ' + d : quoi);
   }
   let texte;
-  if (f === 'mistral') {
+  if (f === 'gemini') {
+    const c = (j.candidates || [])[0] || {};
+    if (c.finishReason === 'MAX_TOKENS') throw new Error('Réponse IA incomplète');
+    texte = ((c.content && c.content.parts) || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  } else if (f === 'mistral') {
     const c = (j.choices || [])[0] || {};
     if (c.finish_reason === 'length') throw new Error('Réponse IA incomplète');
     texte = c.message && c.message.content;
-    if (Array.isArray(texte)) texte = texte.map((b) => b.text || '').join('');
+    if (Array.isArray(texte)) texte = texte.map((p) => p.text || '').join('');
   } else {
     if (j.stop_reason === 'refusal' || j.stop_reason === 'max_tokens') throw new Error('Réponse IA incomplète');
-    texte = ((j.content || []).find((b) => b.type === 'text') || {}).text;
+    texte = ((j.content || []).find((p) => p.type === 'text') || {}).text;
   }
   try { return JSON.parse(texte); } catch { throw new Error('Réponse IA illisible'); }
 }
@@ -1755,7 +1776,7 @@ $('#view').addEventListener('change', (e) => {
   else if (el.dataset.compte) saveCfg({ comptes: { ...cfg().comptes, [el.dataset.compte]: el.value.trim() } });
   else if (el.dataset.ia) {
     const k = el.dataset.ia, v = el.value.trim();
-    if (k === 'fournisseur') S.ia.fournisseur = IA[v] ? v : 'mistral'; else if (k === 'cle') S.ia.cles[iaF()] = v; else S.ia.modeles[iaF()] = v;
+    if (k === 'fournisseur') S.ia.fournisseur = IA[v] ? v : 'gemini'; else if (k === 'cle') S.ia.cles[iaF()] = v; else S.ia.modeles[iaF()] = v;
     S.iaErreur = ''; Appareil.save(); if (k !== 'modele') render();
   }
   else if (el.dataset.cal) { const m = cfg().calMasques, id = el.dataset.cal; saveCfg({ calMasques: el.checked ? m.filter((x) => x !== id) : [...m, id] }); majAgenda(false); }
